@@ -34,7 +34,8 @@ def build():
         "VulkanCommandEncoder.memoryBarrier(cmd, stack); // RT writes visible to DLSS reads",
         "VulkanCommandEncoder.memoryBarrier(cmd, stack); // rrOutput visible to exposure histogram",
         'try (RtDebugLabels.Scope ignored = RtDebugLabels.scope(ctx, cmd, "copy composite to main target");',
-        "}\n        if (VK10.vkEndCommandBuffer(cmd) != VK10.VK_SUCCESS) {"
+        'if (VK10.vkEndCommandBuffer(cmd) != VK10.VK_SUCCESS) {\n'
+        '            throw new IllegalStateException("vkEndCommandBuffer(rt composite) failed");'
     ), 1):
         text = inject(text, anchor, f"GpuStageProbe.mark(cmd, {index});")
     text = inject(text, "RtEntities.INSTANCE.markGraphicsUse(frameEntities, graphicsUse);",

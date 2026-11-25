@@ -1,0 +1,262 @@
+{
+  "trials": {
+    "stage-19a8166-256": {
+      "gpu": {
+        "samples": 216,
+        "first_route_s": 0.3535779,
+        "last_route_s": 96.0190036,
+        "timing_ms": {
+          "pre_entity_blas": {
+            "median": 0.058592,
+            "p95": 0.277088
+          },
+          "tlas": {
+            "median": 0.203744,
+            "p95": 0.412672
+          },
+          "primary": {
+            "median": 1.3034720000000002,
+            "p95": 1.421248
+          },
+          "indirect": {
+            "median": 4.216768,
+            "p95": 4.83952
+          },
+          "rr_upscale": {
+            "median": 3.091616,
+            "p95": 3.26288
+          },
+          "exposure_display": {
+            "median": 0.125952,
+            "p95": 0.134272
+          },
+          "output_copy": {
+            "median": 0.026624,
+            "p95": 0.029696
+          },
+          "composite": {
+            "median": 9.0596,
+            "p95": 9.726912
+          }
+        }
+      },
+      "present": {
+        "frame_intervals": 10362,
+        "p95_ms": 10.0727,
+        "p99_ms": 11.169699999999999,
+        "over_50ms_count": 0,
+        "gpu_total_peak_mib_full_process": 1931,
+        "uninterrupted_presentation": true
+      },
+      "route_gpu_samples": 187,
+      "utilization_median": 100,
+      "mean_watts": 82.33438502673796,
+      "bins_8s": [
+        {
+          "primary": 1.2944,
+          "indirect": 4.37248,
+          "rr_upscale": 2.984576,
+          "composite": 9.150112
+        },
+        {
+          "primary": 1.3119040000000002,
+          "indirect": 4.34368,
+          "rr_upscale": 2.978816,
+          "composite": 9.177232
+        },
+        {
+          "primary": 1.352384,
+          "indirect": 4.37248,
+          "rr_upscale": 3.037088,
+          "composite": 9.140864
+        },
+        {
+          "primary": 1.3586719999999999,
+          "indirect": 4.480176,
+          "rr_upscale": 3.031584,
+          "composite": 9.268784
+        },
+        {
+          "primary": 1.335392,
+          "indirect": 4.436512,
+          "rr_upscale": 3.060352,
+          "composite": 9.174752
+        },
+        {
+          "primary": 1.336864,
+          "indirect": 4.349743999999999,
+          "rr_upscale": 3.103504,
+          "composite": 9.228144
+        },
+        {
+          "primary": 1.318848,
+          "indirect": 4.817248,
+          "rr_upscale": 3.057888,
+          "composite": 9.665408000000001
+        },
+        {
+          "primary": 1.261648,
+          "indirect": 4.2392959999999995,
+          "rr_upscale": 3.0965759999999998,
+          "composite": 9.004432
+        },
+        {
+          "primary": 1.2694239999999999,
+          "indirect": 3.932416,
+          "rr_upscale": 3.11544,
+          "composite": 8.833407999999999
+        },
+        {
+          "primary": 1.230944,
+          "indirect": 3.538112,
+          "rr_upscale": 3.152064,
+          "composite": 8.378304
+        },
+        {
+          "primary": 1.2636159999999999,
+          "indirect": 3.497744,
+          "rr_upscale": 3.1529439999999997,
+          "composite": 8.433184
+        },
+        {
+          "primary": 1.292,
+          "indirect": 3.572656,
+          "rr_upscale": 3.183136,
+          "composite": 8.548784000000001
+        }
+      ]
+    },
+    "stage-guide-miss-256": {
+      "gpu": {
+        "samples": 216,
+        "first_route_s": 0.1031799,
+        "last_route_s": 95.9989463,
+        "timing_ms": {
+          "pre_entity_blas": {
+            "median": 0.05816,
+            "p95": 0.148256
+          },
+          "tlas": {
+            "median": 0.207712,
+            "p95": 0.419936
+          },
+          "primary": {
+            "median": 1.13376,
+            "p95": 1.248832
+          },
+          "indirect": {
+            "median": 4.458368,
+            "p95": 4.96848
+          },
+          "rr_upscale": {
+            "median": 3.1562080000000003,
+            "p95": 3.342848
+          },
+          "exposure_display": {
+            "median": 0.126048,
+            "p95": 0.134144
+          },
+          "output_copy": {
+            "median": 0.027344,
+            "p95": 0.03072
+          },
+          "composite": {
+            "median": 9.147392,
+            "p95": 9.789248
+          }
+        }
+      },
+      "present": {
+        "frame_intervals": 10337,
+        "p95_ms": 10.11,
+        "p99_ms": 10.6618,
+        "over_50ms_count": 0,
+        "gpu_total_peak_mib_full_process": 1835,
+        "uninterrupted_presentation": true
+      },
+      "route_gpu_samples": 187,
+      "utilization_median": 100,
+      "mean_watts": 78.47818181818182,
+      "bins_8s": [
+        {
+          "primary": 1.161392,
+          "indirect": 4.5323519999999995,
+          "rr_upscale": 3.063824,
+          "composite": 9.182943999999999
+        },
+        {
+          "primary": 1.219424,
+          "indirect": 4.729152,
+          "rr_upscale": 3.1104,
+          "composite": 9.546848
+        },
+        {
+          "primary": 1.219584,
+          "indirect": 4.656256,
+          "rr_upscale": 3.117824,
+          "composite": 9.399968
+        },
+        {
+          "primary": 1.2137600000000002,
+          "indirect": 4.680112,
+          "rr_upscale": 3.1210560000000003,
+          "composite": 9.416912
+        },
+        {
+          "primary": 1.214048,
+          "indirect": 4.557024,
+          "rr_upscale": 3.154144,
+          "composite": 9.31312
+        },
+        {
+          "primary": 1.153392,
+          "indirect": 4.5706240000000005,
+          "rr_upscale": 3.13536,
+          "composite": 9.22624
+        },
+        {
+          "primary": 1.15808,
+          "indirect": 4.965888,
+          "rr_upscale": 3.149376,
+          "composite": 9.64896
+        },
+        {
+          "primary": 1.1152639999999998,
+          "indirect": 4.331552,
+          "rr_upscale": 3.18424,
+          "composite": 9.007231999999998
+        },
+        {
+          "primary": 1.110192,
+          "indirect": 3.990672,
+          "rr_upscale": 3.194144,
+          "composite": 8.807504
+        },
+        {
+          "primary": 1.083616,
+          "indirect": 3.611104,
+          "rr_upscale": 3.19904,
+          "composite": 8.469984
+        },
+        {
+          "primary": 1.068096,
+          "indirect": 3.643456,
+          "rr_upscale": 3.20512,
+          "composite": 8.353952
+        },
+        {
+          "primary": 1.0922239999999999,
+          "indirect": 3.8048159999999998,
+          "rr_upscale": 3.218304,
+          "composite": 8.67216
+        }
+      ]
+    }
+  },
+  "lower_in_eight_second_bins": {
+    "primary": 12,
+    "indirect": 0,
+    "rr_upscale": 0,
+    "composite": 4
+  }
+}
