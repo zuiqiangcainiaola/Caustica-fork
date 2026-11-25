@@ -52,6 +52,23 @@ record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
                 && clipZ == other.clipZ && radius == other.radius;
     }
 
+    VoxyLodTile nextFrom(VoxyLodTile published) {
+        if (published == null) return this;
+        int largest = 0;
+        for (int i = 0; i < 9; i++) largest = Math.max(largest, Math.abs(anchor(i) - published.anchor(i)));
+        // One ordinary 16-block camera update can move a node two eighths. A longer backlog
+        // within one LOD crossing needs an intermediate shape. A teleport across levels does not.
+        if (largest <= 2 || largest > 8) return this;
+        long next = 0;
+        for (int i = 0; i < 9; i++) {
+            int before = published.anchor(i);
+            int delta = anchor(i) - before;
+            int step = Integer.signum(delta) * Math.min(2, (Math.abs(delta) + 1) / 2);
+            next |= (long)(before + step) << (i * 5);
+        }
+        return new VoxyLodTile(lod, next, clipX, clipZ, radius);
+    }
+
     // Eight intermediate distance steps per level bound how often a moving camera dirties a mesh.
     private static int phase(int dx, int dz) {
         long d2 = (long)dx*dx + (long)dz*dz;
@@ -86,10 +103,18 @@ record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
     static int blendCells(int finer, int coarser, int fraction, int x, int y, int z) {
         if (finer == coarser || fraction == 0) return finer;
         if (finer == 0 || coarser == 0 || VoxySurface.isWater(finer) != VoxySurface.isWater(coarser)) {
-            // Change one of a parent's eight children at a time. World alignment keeps the choice
-            // deterministic under camera rotation, and identical when crossing in reverse.
             int child = (x & 1) | ((z & 1) << 1) | ((y & 1) << 2);
-            return fraction >= child * 32 + 16 ? coarser : finer;
+            int threshold = child * 32 + 16;
+            if (!VoxySurface.isWater(finer) && !VoxySurface.isWater(coarser)) {
+                // Identical window bays in different parent cells must not all change in one frame.
+                // Shuffle the eight subcell ranks per world-space parent. Keep liquid height order.
+                int hash = (x >> 1) * 0x1f1f1f1f ^ (y >> 1) * 0x6c8e9cf5 ^ (z >> 1) * 0x9e3779b9;
+                hash ^= hash >>> 16;
+                hash *= 0x85ebca6b;
+                hash ^= hash >>> 13;
+                threshold = (child ^ (hash & 7)) * 32 + 1 + ((hash >>> 3) & 30);
+            }
+            return fraction >= threshold ? coarser : finer;
         }
         int result = 0;
         for (int shift = 0; shift <= 24; shift += 8) {

@@ -1282,8 +1282,8 @@ public final class RtTerrain {
     /** Snapshot one section and dispatch its complete worker → GPU build lifecycle. */
     private void dispatchSectionBuild(DispatchContext dispatch, long key, int sx, int sy, int sz) {
         RtFrameStats.FRAME.count("sectionsSnapshotted", 1);
-        VoxyLodTile tile = lodTiles.get(key);
-        if (tile != null) lodRefresh.remove(key);
+        VoxyLodTile wanted = lodTiles.get(key);
+        VoxyLodTile tile = wanted != null && lodRefresh.remove(key) ? wanted.nextFrom(builtLodPlans.get(key)) : wanted;
         VoxyTerrain far = tile != null || usesVoxy(sx, sz) ? voxy : null;
         RtSectionSnapshots.Region region = far == null ? snapshots.createRegion(dispatch.level(), sx, sy, sz) : null;
         long token = ++buildToken;
