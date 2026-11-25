@@ -58,6 +58,7 @@ import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_BUFFER_USAGE_ACCELERA
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_OPAQUE_BIT_KHR;
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR;
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_TYPE_INSTANCES_KHR;
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_GEOMETRY_TYPE_TRIANGLES_KHR;
 import static org.lwjgl.vulkan.KHRAccelerationStructure.VK_INDEX_TYPE_NONE_KHR;
@@ -911,7 +912,11 @@ public final class RtAccel {
      * the material bucket. Entities use {@link #SBT_ENTITY_OFFSET}; their fixed geometry index then selects
      * opaque or any-hit; the remaining two records in each four-record entity SBT block stay unused.
      */
-    public record Instance(float[] transform3x4, long blasDeviceAddress, int customIndex, int mask, int sbtRecordOffset) {
+    public record Instance(float[] transform3x4, long blasDeviceAddress, int customIndex, int mask,
+                           int sbtRecordOffset, boolean forceOpaque) {
+        public Instance(float[] transform3x4, long blasDeviceAddress, int customIndex, int mask, int sbtRecordOffset) {
+            this(transform3x4, blasDeviceAddress, customIndex, mask, sbtRecordOffset, false);
+        }
         public Instance(float[] transform3x4, long blasDeviceAddress, int customIndex) {
             this(transform3x4, blasDeviceAddress, customIndex, 0xFF, 0);
         }
@@ -1023,7 +1028,8 @@ public final class RtAccel {
             record.instanceCustomIndex(instance.customIndex())
                     .mask(instance.mask())
                     .instanceShaderBindingTableRecordOffset(instance.sbtRecordOffset())
-                    .flags(VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR)
+                    .flags(VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR
+                            | (instance.forceOpaque() ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : 0))
                     .accelerationStructureReference(instance.blasDeviceAddress());
         }
     }

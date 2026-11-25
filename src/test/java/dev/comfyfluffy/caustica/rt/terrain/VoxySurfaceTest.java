@@ -11,6 +11,23 @@ class VoxySurfaceTest {
         assertNull(VoxySurface.mesh((x,y,z) -> STONE));
     }
 
+    @Test void onlyUncoveredMacroGeometryWithoutWaterMaySkipAnyHit() {
+        var dry = VoxySurface.mesh(4, 16, true, 0, (x,y,z) -> x == 0 && y == 0 && z == 0 ? STONE : 0);
+        var wet = VoxySurface.mesh(4, 16, true, 0, (x,y,z) -> y != 0 || z != 0 ? 0 :
+                x == 0 ? STONE : x == 1 ? VoxySurface.water(0x123456,9) : 0);
+        var fine = VoxySurface.mesh((x,y,z) -> x == 0 && y == 0 && z == 0 ? STONE : 0);
+        assertTrue(dry.solidMacroTile());
+        assertFalse(wet.solidMacroTile());
+        assertFalse(fine.solidMacroTile());
+        var geom = new RtSectionTable.SectionGeom(-1, null, null, null, dry.triBase(), 0,0,0,
+                dry.lights(), dry.solidMacroTile());
+        assertTrue(geom.forceOpaque());
+        geom.fineMask = Long.MIN_VALUE;
+        assertFalse(geom.forceOpaque());
+        geom.fineMask = 0;
+        assertTrue(geom.forceOpaque());
+    }
+
     @Test void mergesFacesAndPacksOutwardNormalsInSectionLocalSpace() {
         var p = VoxySurface.mesh((x,y,z) -> x >= 0 && x < 16 && y == 5 && z == 0 ? STONE : 0);
         assertNotNull(p);
