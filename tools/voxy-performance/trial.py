@@ -122,13 +122,16 @@ def prepare(a, directory):
 
 
 def run(directory):
+    import psutil
     import win32con
     import win32gui
     import win32process
     with (directory/"client.log").open("x") as game_log, (directory/"gpu.csv").open("x") as gpu_log, (
             directory/"presentmon.log").open("x") as etw_log:
         client=subprocess.Popen([JDK/"java.exe","@launch.args"],cwd=directory,stdout=game_log,stderr=subprocess.STDOUT)
-        gpu_cmd=["nvidia-smi.exe","-i","0","--query-gpu=timestamp,memory.used,utilization.gpu,pstate,power.draw",
+        gpu_fields = ("timestamp,memory.used,utilization.gpu,pstate,power.draw,"
+                      "clocks.current.graphics,clocks.current.sm,clocks.current.memory,temperature.gpu")
+        gpu_cmd=["nvidia-smi.exe","-i","0","--query-gpu=" + gpu_fields,
                  "--format=csv,nounits","--loop-ms=500"]
         gpu=subprocess.Popen(gpu_cmd,cwd=directory,stdout=gpu_log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
         etw=subprocess.Popen([PRESENTMON,"--process_id",str(client.pid),"--session_name","CausticaA",
@@ -139,9 +142,21 @@ def run(directory):
         try:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)
             hwnd = None
-            with (directory/"window.csv").open("x") as windows:
+            java = psutil.Process(client.pid)
+            next_cpu = 0.0
+            psutil.cpu_percent()
+            with (directory/"window.csv").open("x") as windows, (directory/"cpu.csv").open("x") as cpu:
                 windows.write("unix_ns,event\n")
+                cpu.write("unix_ns,java_user_s,java_kernel_s,system_cpu_pct\n")
                 while client.poll() is None:
+                    now = time.monotonic()
+                    if now >= next_cpu:
+                        try:
+                            timing = java.cpu_times()
+                        except psutil.NoSuchProcess:
+                            break
+                        cpu.write(f"{time.time_ns()},{timing.user},{timing.system},{psutil.cpu_percent()}\n")
+                        next_cpu = now + 0.5
                     if hwnd is None:
                         found = []
                         def find_game(window, _):
@@ -160,7 +175,7 @@ def run(directory):
                         win32gui.SetWindowPos(hwnd,win32con.HWND_BOTTOM,0,0,0,0,
                             win32con.SWP_NOACTIVATE | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
                     time.sleep(0.25)
-            rc=client.returncode
+            rc=client.wait()
         finally:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
             gpu.terminate()
