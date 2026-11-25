@@ -77,6 +77,9 @@ public class Flight implements ClientModInitializer {
     private static long start;
     private static long observedTile;
     private static boolean observeScheduling;
+    private static boolean observeFine;
+    private static long trackedSection,trackedColumn;
+    private static String trackedPoint;
     private static Set<?> lodRefresh = Set.of();
     public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(mc->{
         if(mc.level==null||mc.player==null)return;
@@ -92,6 +95,14 @@ public class Flight implements ClientModInitializer {
             points=new int[xyz.length][];
             for(int i=0;i<xyz.length;i++)points[i]=Arrays.stream(xyz[i].split(" ")).mapToInt(Integer::parseInt).toArray();
             observeScheduling=name.startsWith("tower-traverse");
+            observeFine=name.startsWith("mosaic-near") || name.startsWith("mosaic-bridge-pass");
+            if(observeFine){
+                int i=Math.min(points.length-1,name.startsWith("mosaic-near")?2:3);
+                int sx=points[i][0]>>4,sy=points[i][1]>>4,sz=points[i][2]>>4;
+                trackedPoint=xyz[i];
+                trackedSection=key(sx,sy,sz);
+                trackedColumn=((long)sx<<32)^(sz&0xffffffffL);
+            }
             int[] p=points[0];
             observedTile=Long.MIN_VALUE|key((p[0]>>4)&~3,(p[1]>>4)&~3,(p[2]>>4)&~3);
             var path=new ArrayList<Pose>();
@@ -108,6 +119,7 @@ public class Flight implements ClientModInitializer {
             }
             log=Files.newBufferedWriter(dir.resolve(name+".tsv"),StandardOpenOption.CREATE_NEW);
             String scheduling=observeScheduling?"\twanted\tqueued\ttoken\tactive\tin_flight_count\tqueued_count\tcenter_z":"";
+            if(observeFine)scheduling+="\thandoff_point\tsection_wanted\tnative_wanted\tsection_missing\tsection_reextract\tsection_in_flight";
             log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
             poses=path;leg=tick=number=0;start=System.nanoTime();nextVideo=start;
@@ -151,6 +163,14 @@ public class Flight implements ClientModInitializer {
                     .append('\t').append(flying.get(observedTile)).append('\t').append(read(terrain,"activeTasks"))
                     .append('\t').append(flying.size()).append('\t').append(queued.size()+lodRefresh.size())
                     .append('\t').append(read(terrain,"lodCenterZ"));
+            }
+            if(observeFine){
+                line.append('\t').append(trackedPoint)
+                    .append('\t').append(((Set<?>)read(terrain,"desired")).contains(trackedSection))
+                    .append('\t').append(((Set<?>)read(terrain,"loadedColumns")).contains(trackedColumn))
+                    .append('\t').append(((Map<?,?>)read(terrain,"missingIndex")).containsKey(trackedSection))
+                    .append('\t').append(((Set<?>)read(terrain,"queuedReextract")).contains(trackedSection))
+                    .append('\t').append(((Map<?,?>)read(terrain,"inFlight")).get(trackedSection));
             }
             log.write(line+"\n");
             if(raw)Screenshot.grab(mc.gameDirectory,String.format(Locale.ROOT,"%s-%06d.png",name,number),mc.gameRenderer.mainRenderTarget(),1,m->{});

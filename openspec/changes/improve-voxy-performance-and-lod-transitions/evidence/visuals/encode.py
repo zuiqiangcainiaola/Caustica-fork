@@ -43,7 +43,7 @@ def encode(base, name, samples, end, prefix, ffmpeg):
     playlist = prefix.with_suffix('.ffconcat')
     playlist.write_text('\n'.join(entries)+'\n',encoding='ascii')
     subprocess.run([ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-y',
-                    '-f','concat','-safe','0','-i',str(playlist),'-vsync','vfr',
+                    '-f','concat','-safe','0','-threads','2','-i',str(playlist),'-vsync','vfr',
                     '-c:v','mpeg4','-q:v','3','-pix_fmt','yuv420p','-threads','2',
                     str(prefix.with_suffix('.mp4'))],check=True)
 

@@ -336,7 +336,7 @@ def execute_step(instance, profile, step, process, output, take, radius):
                    'wallclock_legs': wallclock_legs(telemetry, lines[2:])}, completed)
 
 
-def run_session(directory, spec, first, last, take, radius=None):
+def run_session(directory, spec, first, last, take, radius=None, skip=()):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
@@ -362,6 +362,8 @@ def run_session(directory, spec, first, last, take, radius=None):
     end = names.index(last)+1 if last else len(steps)
     if end <= begin:
         raise ValueError('Empty step range')
+    if set(skip)-set(names):
+        raise ValueError(f'Unknown step to skip in {profile}: {set(skip)-set(names)}')
     log = instance/time.strftime('suite-%Y%m%d-%H%M%S.log')
     with log.open('xb') as stdout:
         process = subprocess.Popen([str(JAVA),'@launch.args'], cwd=instance, stdout=stdout,
@@ -370,6 +372,8 @@ def run_session(directory, spec, first, last, take, radius=None):
             with log.open(encoding='utf8', errors='replace') as reader:
                 logged(reader, 'P2 ready', process, 180)
                 for step in steps[begin:end]:
+                    if step.stem.split('-',1)[1] in skip:
+                        continue
                     print(f'{instance.name} {step.name}', flush=True)
                     execute_step(instance, profile, step, process, reader, take, radius)
         finally:
@@ -395,6 +399,7 @@ if __name__ == '__main__':
     run.add_argument('--last', help='End at this named step, inclusive.')
     run.add_argument('--take', help='Suffix for a repeat capture, e.g. r2. Keeps earlier evidence.')
     run.add_argument('--radius', type=int, help='Voxy distance in chunks during a flight.')
+    run.add_argument('--skip', nargs='+', default=(), help='Leave out named steps already captured on this version.')
     args = parser.parse_args()
     if args.action == 'make':
         generate(args.directory)
@@ -408,4 +413,4 @@ if __name__ == '__main__':
         if args.take and not re.fullmatch(r'[A-Za-z0-9-]+',args.take):
             parser.error('Use letters, numbers or hyphens in --take')
         for session in args.sessions:
-            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius)
+            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip)

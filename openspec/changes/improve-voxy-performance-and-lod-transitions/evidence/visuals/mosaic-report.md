@@ -36,15 +36,24 @@
 使用同一快照导出的 Voxy 记录重放两次已发布计划，沿 Z 观察左立面的 48 条有占据采样线。第 730→731 帧有 13 条最前占据位置改变，其中 12 条位于 X=−27660 和 −27652 两列，各自六层，Y 从 128 到 168，每隔 8 格同时由 Z=36332 缩至 36328。`444f1c5` 改用世界父格打散八个子格的占据阈值，并为滞后的局部计划插入中间发布；同一对计划的两次中间更新分别改变 9、5 条。此计数只描述冻结地形上的正面占据，最终视觉由实机原帧判读。
 
 - 原始帧在 `a1-19a8166-terrain-native\screenshots\tower-traverse-000730.png` 和 `tower-traverse-000731.png`，原尺寸连续裁区在 `C:\Users\13099\.codex\worktrees\bd81\Caustica-fork\build\voxy-visuals\19a8166-native\switch-731.png`。
+- 原生、RR 两个实例的 `tower-traverse-part1.mp4` 已由连续游戏原帧编码。包含两端停稳段的墙钟时长分别为 30.340、29.940 秒。每段解码九个去程、折返与回程位置，均与对应源帧和相机吻合，记录在视频旁的 `tower-traverse-part1.video-check.json`。
 - RocksDB 导出为 `C:\Users\13099\.codex\worktrees\67a9\Caustica-fork\build\voxy-performance\expanded.bin`，SHA-256 `d7cb45e203dd915db6dc68b2943e59eb5d547194b7c3296da42f395759794ec6`。用 `python facade_replay.py <导出> <tower-traverse.tsv>` 可得到每一条改变的世界坐标。
 
 ![原生 L2 至 L3 返回时窗列同步变化的前后帧](mosaic-730-731.png)
 
 ## 正式同画面对照
 
+![256 档同机位原尺寸树冠裁区](60d5d78-observer-tree.png)
+
+![256 档同机位原尺寸远岛裁区](60d5d78-observer-island.png)
+
 A 的三张正式全景基线位于 `D:\biancheng\game\Caustica-fork\openspec\changes\improve-voxy-performance-and-lod-transitions\evidence\performance\observer-{48,128,256}.png`。30 秒静止，创意飞行、原版 8、DLSS-RR，脚部 `(-29120,166,36416)`、yaw −90°、pitch 4°。256 档原图前景能看出灰绿色原版叶纹过线成为亮绿色方块；最远岛上仍有较大单色面。B 的 `observer.py` 复用 A 的角色 NBT、选项、测试 fixture、出生位置与观察时间，给候选另解压存档。`pair.py` 同时生成两幅完整 1920×1080 画面和预先指定坐标的未缩放裁区，并记录输入图片 SHA-256。
 
-完整高楼、林线和水岸正常往返及四处慢速交界见 `suite.py`。冻结存档的 `d97a729` 原生、RR 高楼窗列基线沿用 `a1-publication.md` 中的原帧。红桥、带书架的高楼和树林对照在正式基线副本单独填写。每项以同机位远端稳态、运动中的真实变化和停稳结果分别判读。新候选的实机结果随该候选的原图与 TSV 保存。
+A 已在同机位实拍 `60d5d78`，原始 1920×1080 图在 `C:\Users\13099\.codex\worktrees\67a9\Caustica-fork\build\voxy-performance\trials\material-60d5d78-256\screenshots\observer-2.png`。B 保存的整幅并列、树冠与远岛原尺寸裁区位于 `C:\Users\13099\.codex\worktrees\bd81\Caustica-fork\build\voxy-visuals\pairs\observer-256-60d5d78`。近侧树冠、坡面出现与原版相连的纹理。远岛前沿、屋顶和旁边的树冠仍有规则大台阶。
+
+A 的屋顶标记 `(-27896,184,36328)` 所在 L4 单元覆盖 X=−27904…−27889、Y=176…191、Z=36320…36335。在冻结原版区块中只有 `(-27889,186,36332)` 的绊线和正上方一格白色地毯为非空气。Voxy L0 对应 4,094 个空气、1 个编号 339 和 1 个编号 103。单元中心在 L0、L1、L2 的记录均为空，L3、L4 的记录均为 103。队列中两张近照沿 A 的观察方向推进至距实际地毯 96 格，一张保持原 yaw −90°、pitch 4°，另一张升高看结构平面，同时查实际驻留。
+
+完整高楼、林线和水岸正常往返及四处慢速交界见 `suite.py`。冻结存档的 `d97a729` 原生、RR 高楼窗列基线沿用 `a1-publication.md` 中的原帧。红桥中段的独立动态路线在 X=−27349.5…−27141.5 往返，每程 208 格，保持玩家 Y=79、Z=36277.5，镜头跟踪同一铁栏杆，两个端点各停 5 秒。红桥、带书架的高楼和树林对照在正式基线副本单独填写。每项以同机位远端稳态、运动中的真实变化和停稳结果分别判读。
 
 ```powershell
 $b = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/visuals'
