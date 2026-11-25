@@ -3,11 +3,9 @@ package survey;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import com.mojang.blaze3d.platform.NativeImage;
 import me.cortex.voxy.client.config.VoxyConfig;
@@ -29,6 +27,7 @@ public class Flight implements ClientModInitializer {
             {-27896,184,36328},{-27320,104,36664},{-26472,136,36536}};
     private long control, start, lastSample, finish;
     private boolean done;
+    private QueueWork queues;
     private int shot, recordedLaps;
     private volatile boolean imagePending;
     private volatile Exception imageError;
@@ -97,10 +96,8 @@ public class Flight implements ClientModInitializer {
         var resident = (Map<?,?>)field(manager, "resident");
         var plans = (Map<?,?>)field(manager, "lodTiles");
         var line = new StringBuilder("WORK resident=").append(resident.size()).append(" planned=").append(plans.size());
-        for (String n : new String[]{"missing","reextract"}) {
-            line.append(" ").append(n).append("=").append(((Collection<?>)field(manager,n)).size());
-        }
-        line.append(" inFlight=").append(((Map<?,?>)field(manager,"inFlight")).size());
+        if (queues == null) queues = new QueueWork(manager);
+        queues.appendTo(line);
         line.append(" active=").append(field(manager, "activeTasks"));
         for (int[] p : POINTS) {
             int sx = p[0] >> 4, sy = p[1] >> 4, sz = p[2] >> 4;
@@ -109,8 +106,7 @@ public class Flight implements ClientModInitializer {
             Object g = resident.get(key), plan = plans.get(key);
             boolean tile = g != null && ((long)field(g,"fineMask") &
                     (1L << ((sx&3) + 4*(sz&3) + 16*(sy&3)))) == 0;
-            boolean updating = ((Map<?,?>)field(manager,"inFlight")).containsKey(key) ||
-                    ((Set<?>)field(manager,"queuedReextract")).contains(key);
+            boolean updating = queues.pending(key);
             line.append(" x").append(p[0]).append("=").append(tile ? "tile" : "absentOrFine")
                     .append("/").append(plan == null ? "-" : field(plan,"lod"))
                     .append(updating ? "/pending" : "/settled");
