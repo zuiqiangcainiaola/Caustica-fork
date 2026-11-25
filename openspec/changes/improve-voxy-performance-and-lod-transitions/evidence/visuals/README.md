@@ -1,6 +1,8 @@
 # B 组画面与光追
 
-## 本轮已复现的基线问题
+正式冻结快照的三组实机对照、原始帧、录像、发布队列与调度修复记录见 [高楼窗列正式复拍](a1-publication.md)。
+
+## 原快照已复现的基线问题
 
 在原快照的 1920×1080 原生渲染中，已记录高楼左侧的多排绿白窗格随瓦片一次性合并。目标为 `(-27656,152,36316)`，Voxy 128、原版 8 区块。保持玩家 X=-27680.5、Y=122、yaw=-176°、pitch=-4°，沿 Z=36670.5 → 36742.5 → 36670.5 往返。每段 200 刻，设定速度 7.2 格/秒。以游戏主渲染目标逐帧取图，同时记录相机、单调时钟和实际发布网格。
 
@@ -31,14 +33,14 @@
 - `.video` 项按所属 Java PID 选择游戏窗口，用 FFmpeg 以墙钟时间戳、30 fps 采集并连续编码 MP4。游戏探针只记相机和已发布网格；途中不调用逐帧截图。开始移动前，窗口首帧须与该机位的游戏主目标截图同为 1920×1080，并通过低分辨率色差核对。并行保存 `*-recording.json`（录制进程起止与路线提交时钟）、`*.tsv` 和 `*.capture.json`（两程实际移动距离、秒数和格/秒）。视频含起步前站稳及录制启停余量。正常速度与首帧画面仍要在 GPU 时段实测核对。
 - 慢速往返保持完整路径和 4 格/秒设定，只在预期边界前后各 16 格留下每一张主目标 PNG。确认过的失败段和微动段保留连续原图；东岸和低太阳另跑边界片段。每项慢速路线按 TSV 标明双向实际发布链、成对 PNG 帧号与 Z 坐标。若实际发布落在窗口外，记录中列出其 Z，以该实测位置重拍。原生与 RR 及不同 JAR 复用相同路线。回程或原始帧不足的场景须保留待验状态。
 
-**正式配对锁定。** `formal.ps1` 固定 a1 快照摘要、`d97a729` 基线和总控的统一候选 `96eb28e88264f9494c83f1422ed3aaa977b3a98a`。候选为 `D:\biancheng\game\Caustica-fork\build\voxy-integration\caustica-96eb28e.jar`，SHA-256 `6645d0d652bc9111ad01c6791cc329efb3d2fc7b89aadebfdbe1693ab7398a4c`。正式实例使用 `D:\biancheng\game\Caustica-fork\build\voxy-visuals-b\a1-{d97a729,96eb28e}-{terrain,light,off}-{native,rr}`，原生优先复拍的两份世界已就位，尚未开档，两个安装包的 SHA-256 与锁定值一致。其余正式实例在各自时段由同一入口从冻结快照准备。队列需重建时从工作树根运行 `python -B "$b/suite.py" make $q`。先前准备的 `c21c1e3` 实例专供阶段诊断。
+**首轮正式配对。** `formal.ps1` 固定 a1 快照摘要、`d97a729` 基线和总控的统一候选 `96eb28e88264f9494c83f1422ed3aaa977b3a98a`。候选为 `D:\biancheng\game\Caustica-fork\build\voxy-integration\caustica-96eb28e.jar`，SHA-256 `6645d0d652bc9111ad01c6791cc329efb3d2fc7b89aadebfdbe1693ab7398a4c`。正式实例使用 `D:\biancheng\game\Caustica-fork\build\voxy-visuals-b\a1-{d97a729,96eb28e}-{terrain,light,off}-{native,rr}`，两个安装包的 SHA-256 与锁定值一致；高楼原生及 RR 配对均已完成。其余正式实例在各自时段由同一入口从冻结快照准备。队列需重建时从工作树根运行 `python -B "$b/suite.py" make $q`。先前准备的 `c21c1e3` 实例专供阶段诊断。
 
 **运行次序。** 在 B 获得显卡后，从本工作树根运行以下命令。第一条正式执行命令只跑原生模式两版的已知失败段，便于立即核对关键差异并归还显卡。脚本先核对归档和两个安装包摘要，随后逐个启动客户端，等指定 PNG 和 TSV 写完并正常退出，再切下一个版本。
 
 ```powershell
 $b = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/visuals'
 $q = 'build/voxy-visuals/a1-wallclock-queues'
-& "$b/formal.ps1" -Batch priority -Mode native
+& "$b/formal.ps1" -Batch priority -Mode native -Candidate 96eb28e -Take rerun
 ```
 
 后续获准的时段可分批运行。只准备正式副本可加 `-PrepareOnly`。重拍用 `-Take r2` 生成新文件名；任意单项可用 `suite.py run` 的 `--first`、`--last`。日常飞行录像在路上连续编码，PNG 片段可在释放 GPU 后用 `suite.py encode <实例路径>` 按源时间戳导出。

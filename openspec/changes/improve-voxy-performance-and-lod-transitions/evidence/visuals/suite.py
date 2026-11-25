@@ -46,7 +46,11 @@ class Queue:
 def make_terrain(q):
     q.shot('tower-inner-anchor', ['cmd time set 6000', 'distance 128', 'cmd tp @a -27680.5 122 36685.5 -176.2 -4',
                                   'wait 16', f'inspect {TOWER}', f'owner {TOWER}'])
-    q.add('tower-traverse', 'flight', (HERE/'tower-traverse.txt').read_text())
+    diagnostic = (HERE/'tower-traverse.txt').read_text().splitlines()
+    # The expanded save can publish after arrival. Keep both stationary endpoints in the raw trace.
+    for i in range(3, len(diagnostic)):
+        diagnostic[i] = diagnostic[i].replace(' skip', ' raw')
+    q.add('tower-traverse', 'flight', '\n'.join(diagnostic))
     q.shot('bridge', ['cmd time set 6000', 'distance 128',
                       'cmd tp @a -27229.5 79 36277.5 111 9', 'wait 22',
                       *[f'owner {x} 64 36248' for x in [-27278, -27388, -27542]]])
