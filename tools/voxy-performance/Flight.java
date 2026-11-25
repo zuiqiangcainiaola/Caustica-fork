@@ -1,0 +1,128 @@
+package survey;
+
+import java.lang.reflect.Field;
+import java.util.Collection;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import me.cortex.voxy.client.config.VoxyConfig;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+
+/** Isolated game fixture. Times and the agent's successful Vk presents share System.nanoTime. */
+public class Flight implements ClientModInitializer {
+    private final int laps = Integer.getInteger("survey.laps", 1);
+    private final int warmup = Integer.getInteger("survey.warmup", 60);
+    private final boolean images = Boolean.getBoolean("survey.images");
+    private final boolean loadStudy = Boolean.getBoolean("survey.load");
+    private static final int X = -29120, Y = 166, Z = 36416;
+    private static final double R = 40 / Math.PI;
+    private static final int[][] POINTS = {{-27896,184,36328},{-27320,104,36664},{-26472,136,36536}};
+    private long control, start, lastSample, finish;
+    private boolean done;
+    private int shot;
+
+    public void onInitializeClient() {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            try {
+                tick(mc);
+            } catch (Exception error) {
+                error.printStackTrace();
+                done = true;
+                mc.stop();
+            }
+        });
+    }
+    private static void mark(String s) {
+        System.out.println("PERF " + System.nanoTime() + " " + s);
+    }
+    private static Object field(Object o, String name) throws ReflectiveOperationException {
+        Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+    private static void sample(Minecraft mc) throws ReflectiveOperationException {
+        var rt = Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
+        var f = rt.getDeclaredField("INSTANCE");
+        f.setAccessible(true);
+        var manager = f.get(null);
+        var resident = (Map<?,?>)field(manager, "resident");
+        var plans = (Map<?,?>)field(manager, "lodTiles");
+        var line = new StringBuilder("WORK resident=").append(resident.size()).append(" planned=").append(plans.size());
+        for (String n : new String[]{"missing","reextract"}) {
+            line.append(" ").append(n).append("=").append(((Collection<?>)field(manager,n)).size());
+        }
+        line.append(" inFlight=").append(((Map<?,?>)field(manager,"inFlight")).size());
+        line.append(" active=").append(field(manager, "activeTasks"));
+        for (int[] p : POINTS) {
+            int sx = p[0] >> 4, sy = p[1] >> 4, sz = p[2] >> 4;
+            long key = Long.MIN_VALUE | ((sx & ~3) & 0x3ffffffL)
+                    | (((sz & ~3) & 0x3ffffffL) << 26) | (((sy & ~3) & 0x7ffL) << 52);
+            Object g = resident.get(key), plan = plans.get(key);
+            boolean tile = g != null && ((long)field(g,"fineMask") &
+                    (1L << ((sx&3) + 4*(sz&3) + 16*(sy&3)))) == 0;
+            boolean updating = ((Map<?,?>)field(manager,"inFlight")).containsKey(key) ||
+                    ((Set<?>)field(manager,"queuedReextract")).contains(key);
+            line.append(" x").append(p[0]).append("=").append(tile ? "tile" : "absentOrFine")
+                    .append("/").append(plan == null ? "-" : field(plan,"lod"))
+                    .append(updating ? "/pending" : "/settled");
+        }
+        mark(line + " pos=" + mc.player.position());
+    }
+    private void tick(Minecraft mc) throws Exception {
+        if (done || mc.level == null || mc.player == null) return;
+        long n = System.nanoTime();
+        if (control == 0) {
+            if (mc.gui.screen() != null || mc.gui.overlay() != null) return;
+            var player = mc.player;
+            if (Math.abs(player.getX()-X) > 1 || Math.abs(player.getY()-Y) > 1 ||
+                    Math.abs(player.getZ()-Z) > 1) throw new IllegalStateException("Wrong spawn " + player.position());
+            control = n;
+            long syncNs = System.nanoTime(), epochMs = System.currentTimeMillis();
+            System.out.println("PERF " + n + " CONTROL epochMs=" + epochMs + " syncNs=" + syncNs + " pos=" + player.position() + " view=" + mc.options.getEffectiveRenderDistance()
+                    + " voxy=" + VoxyConfig.CONFIG.sectionRenderDistance * 32
+                    + " cap=" + mc.options.framerateLimit().get() + " vsync=" + mc.options.enableVsync().get());
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (String command : new String[]{"gamerule minecraft:advance_time false",
+                        "gamerule minecraft:advance_weather false","weather clear","time set 6000"}) {
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),command);
+                }
+            });
+        }
+        if (n - lastSample >= (loadStudy ? 100_000_000L : 1_000_000_000L)) {
+            lastSample = n;
+            sample(mc);
+        }
+        if (images && (shot == 0 || (start == 0 && n-control > (shot==1 ? 10L : 30L)*1_000_000_000 && shot<3)
+                || (finish != 0 && shot==3))) {
+            Screenshot.grab(mc.gameDirectory,"observer-" + shot++ + ".png",mc.gameRenderer.mainRenderTarget(),1,m -> {});
+            mark("IMAGE " + shot);
+        }
+        if (finish != 0) {
+            if (n - finish > (loadStudy ? 10 : 3)*1_000_000_000L) {
+                done = true;
+                mc.stop();
+            }
+            return;
+        }
+        if (n-control < warmup*1_000_000_000L) return;
+        if (start == 0) { start=n; mark("START"); }
+        double elapsed = (n-start)*1e-9;
+        double t = elapsed % 96.0;
+        double dx, dz, angle;
+        if (t < 44) { dx=10*t; dz=0; angle=0; }
+        else if (t < 48) { angle=Math.PI*(t-44)/4; dx=440+R*Math.sin(angle); dz=R*(1-Math.cos(angle)); }
+        else if (t < 92) { dx=440-10*(t-48); dz=2*R; angle=Math.PI; }
+        else { angle=Math.PI+Math.PI*(t-92)/4; dx=R*Math.sin(angle); dz=R*(1-Math.cos(angle)); }
+        if (elapsed >= 96.0*laps) { dx=0; dz=0; angle=0; finish=n; }
+        var p = mc.player;
+        p.setDeltaMovement(0,0,0);
+        p.setPos(X+dx,Y,Z+dz);
+        p.setYRot((float)(Math.toDegrees(angle)-90));
+        p.setXRot(4);
+        if (finish != 0) mark(String.format(Locale.ROOT,"END elapsed=%.6f",elapsed));
+    }
+}

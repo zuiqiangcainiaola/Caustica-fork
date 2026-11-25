@@ -1,0 +1,11 @@
+[11:46:59] [Dedicated Voxy Worker #2/INFO]: [STDOUT]: imported=500/4322
+[11:46:59] [Dedicated Voxy Worker #1/INFO]: [STDOUT]: imported=1000/4322
+[11:47:00] [Dedicated Voxy Worker #0/INFO]: [STDOUT]: imported=1500/4322
+[11:47:00] [Dedicated Voxy Worker #1/INFO]: [STDOUT]: imported=2000/4322
+[11:47:01] [Dedicated Voxy Worker #1/INFO]: [STDOUT]: imported=2500/4322
+[11:47:01] [Dedicated Voxy Worker #1/INFO]: [STDOUT]: imported=3000/4322
+[11:47:01] [Dedicated Voxy Worker #1/INFO]: [STDOUT]: imported=3500/4322
+[11:47:02] [Dedicated Voxy Worker #2/INFO]: [STDOUT]: imported=4000/4322
+[11:47:02] [main/INFO]: [STDOUT]: IMPORT COMPLETE chunks=4322
+[11:47:02] [main/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+[11:47:03] [main/INFO]: [STDOUT]: CLOSED C:\Users\13099\.codex\worktrees\67a9\Caustica-fork\build\voxy-performance\client\saves\island\voxy\ee161675e7f25abc6d3183f6dd9bbdda\storage
