@@ -51,8 +51,10 @@ public PathSegment tracePrimary(PathSegment seg,
         PathSegment terminal = makePathSegment(ro, rd, throughput, medium,
                                                rayConeWidth, rayConeSpread, seed, bounce,
                                                showCelestial);
-        traceRadiance(CULL_PRIMARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
-                      showCelestial, rayConeWidth, rayConeSpread);
+        // Pass A needs the regular surface payload on a hit and only the sentinel on a miss.
+        // The terminal continuation computes sky radiance in Pass B.
+        traceGuide(CULL_PRIMARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
+                   rayConeWidth, rayConeSpread);
 
         float segmentDistance = payload.hitT < 0.0 ? 10000.0 : max(payload.hitT, 0.0);
         if (mediumIsAir(medium.current)) {
@@ -64,8 +66,8 @@ public PathSegment tracePrimary(PathSegment seg,
             terminal.throughput = throughput;
         }
 
-        // A miss already composites clouds over the sky. For a terrain hit, the same
-        // cloud segment must be composited before the surface when viewed from above.
+        // Pass B composites clouds on a sky miss. For a terrain hit, the same cloud
+        // segment must be composited before the surface when viewed from above.
         if (payload.hitT >= 0.0 && mediumIsAir(medium.current)
                 && (worldPush.flags & (1u << 9u)) != 0u) {
             float rain = clamp(worldPush.weather.x, 0.0, 1.0);

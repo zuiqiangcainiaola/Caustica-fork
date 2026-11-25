@@ -760,7 +760,8 @@ Require-Match -Text $generatedWorldPush -Pattern '(?m)^\s*dst\.putFloat\(384 \+ 
 Require-Match -Text $generatedWorldPush -Pattern '(?m)^\s*dst\.putFloat\(384 \+ 12, waterTuning\(\)\.w\(\)\);\s*$' -Message 'Generated waterTuning.w is not stored at byte 396.'
 Require-Match -Text $generatedWorldPush -Pattern '(?m)^\s*curViewProj\(\)\.get\(400, dst\);\s*$' -Message 'Generated curViewProj does not begin at byte 400.'
 
-$expectedExecutableCalls = @{ traceGuide = 2; traceRadiance = 2; visibility = 6 }
+Require-Match -Text $primary -Pattern 'traceGuide\(CULL_PRIMARY, ro, 0\.0, rd, WORLD_RAY_LIMIT,' -Message 'The primary guide ray should preserve camera coverage and use the lightweight miss record.'
+$expectedExecutableCalls = @{ traceGuide = 3; traceRadiance = 1; visibility = 6 }
 foreach ($functionName in $expectedExecutableCalls.Keys) {
     $actualCount = Get-ExecutableCallCount -Texts $allShaderTexts -FunctionName $functionName
     if ($actualCount -ne $expectedExecutableCalls[$functionName]) {
