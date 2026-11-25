@@ -37,7 +37,7 @@ def build():
     deps = list((TEMPLATE / ".fabric/processedMods").glob("*.jar")) + list((TEMPLATE / "mods").glob("voxy*.jar"))
     cp = runtime + ";" + ";".join(p.as_posix() for p in deps)
     subprocess.run([JDK/"javac.exe", "-proc:none", "-cp", cp, "-d", classes,
-                    *(HERE/f"{name}.java" for name in ("Flight","PresentAgent","Recorder"))], check=True)
+                    *(HERE/f"{name}.java" for name in ("Flight","QueueWork","PresentAgent","Recorder"))], check=True)
     (PROBE/"fabric.mod.json").write_text(json.dumps({"schemaVersion":1, "id":"caustica_flight_fixture",
         "version":"1", "name":"Voxy flight fixture", "environment":"client","entrypoints":{"client":["survey.Flight"]}}))
     def make_jar(name, entries, manifest=None):
@@ -46,7 +46,9 @@ def build():
                 archive.writestr("META-INF/MANIFEST.MF", manifest)
             for path, arcname in entries:
                 archive.write(path, arcname)
-    make_jar("fixture.jar", [(classes/"survey/Flight.class","survey/Flight.class"),(PROBE/"fabric.mod.json","fabric.mod.json")])
+    make_jar("fixture.jar", [(classes/"survey/Flight.class","survey/Flight.class"),
+                            (classes/"survey/QueueWork.class","survey/QueueWork.class"),
+                            (PROBE/"fabric.mod.json","fabric.mod.json")])
     make_jar("recorder.jar", [(classes/"perf/Recorder.class","perf/Recorder.class")])
     make_jar("agent.jar", [(p,p.relative_to(classes).as_posix()) for p in (classes/"perf").glob("PresentAgent*.class")],
              "Manifest-Version: 1.0\r\nPremain-Class: perf.PresentAgent\r\nBoot-Class-Path: recorder.jar\r\n\r\n")
@@ -105,13 +107,16 @@ def prepare(a, directory):
     original=(TEMPLATE/"launch.args").read_text().replace(TEMPLATE.as_posix(), directory.as_posix())
     original=original.replace('"854"','"1920"').replace('"480"','"1080"')
     jvm=["-javaagent:agent.jar",f"-Dsurvey.laps={a.laps}",f"-Dsurvey.warmup={a.warmup}",
-         f"-Dsurvey.images={str(a.images).lower()}",f"-Dsurvey.load={str(a.load).lower()}"]
+         f"-Dsurvey.images={str(a.images).lower()}",f"-Dsurvey.load={str(a.load).lower()}",
+         f"-Dsurvey.opacity={str(a.opacity).lower()}"]
     if a.profile:
         jvm.append("-XX:StartFlightRecording=settings=profile,filename=flight.jfr,dumponexit=true")
     (directory/"launch.args").write_text("\n".join(jvm)+"\n"+original)
     (directory/"trial.json").write_text(json.dumps({
-        "sha256":sha(a.jar),"radius_chunks":a.radius,"warmup_s":a.warmup,"laps":a.laps,
-        "images":a.images,"load":a.load,"jfr":a.profile,"route_s":96,"speed_blocks_s":10,"snapshot":sha(SNAPSHOT)
+        "sha256":sha(a.jar),"fixture_sha256":sha(mods/"fixture.jar"),
+        "radius_chunks":a.radius,"warmup_s":a.warmup,"laps":a.laps,
+        "images":a.images,"load":a.load,"jfr":a.profile,"opacity":a.opacity,
+        "route_s":96,"speed_blocks_s":10,"snapshot":sha(SNAPSHOT)
     },indent=2))
     print(directory)
 
@@ -179,6 +184,7 @@ if __name__=="__main__":
     parser.add_argument("--images",action="store_true")
     parser.add_argument("--load",action="store_true")
     parser.add_argument("--profile",action="store_true")
+    parser.add_argument("--opacity",action="store_true",help="check published instance flags in the diagnostic variant")
     args=parser.parse_args()
     dest=WORK/"trials"/args.name
     if args.action=="build": build()

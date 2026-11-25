@@ -4,7 +4,23 @@ import csv
 import json
 from pathlib import Path
 import re
+from statistics import median
 import numpy as np
+
+def route_work(raw_log, start, end):
+    samples = []
+    for stamp, work in re.findall(r"PERF (\d+) WORK ([^\r\n]+)", raw_log):
+        if start <= int(stamp) <= end:
+            samples.append({k: int(v) for k, v in re.findall(r"\b(\w+)=(\d+)(?= |$)", work)})
+    if not samples or "pendingUnique" not in samples[0]:
+        return None
+    keys = ("missing", "queuedReextract", "lodRefresh", "inFlight", "queuedUnique", "pendingUnique")
+    counts = {}
+    for key in keys:
+        values = [sample[key] for sample in samples]
+        counts[key] = {"median": median(values), "max": max(values)}
+    return {"samples": len(samples), "lodRefreshSupported": bool(samples[0]["lodRefreshSupported"]),
+            "counts": counts}
 
 def summarize(directory):
     raw_log = (directory/"client.log").read_text(encoding="utf-8", errors="replace")
@@ -49,6 +65,9 @@ def summarize(directory):
                   gpu_total_peak_mib_full_process=max(vram) if vram else None,
                   non_successful_presents_on_route=failures, window_restores_on_route=len(restored),
                   uninterrupted_presentation=(failures==0 and not restored))
+    work = route_work(raw_log, start, end)
+    if work is not None:
+        result["route_work"] = work
     with (directory/"route-intervals.csv").open("w",newline="") as f:
         writer=csv.writer(f)
         writer.writerow(["previous_ns","present_ns","interval_ms"])

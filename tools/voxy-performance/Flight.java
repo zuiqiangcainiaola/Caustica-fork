@@ -3,10 +3,9 @@ package survey;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import com.mojang.blaze3d.platform.NativeImage;
 import me.cortex.voxy.client.config.VoxyConfig;
@@ -21,13 +20,15 @@ public class Flight implements ClientModInitializer {
     private final int warmup = Integer.getInteger("survey.warmup", 60);
     private final boolean images = Boolean.getBoolean("survey.images");
     private final boolean loadStudy = Boolean.getBoolean("survey.load");
+    private final boolean checkOpacity = Boolean.getBoolean("survey.opacity");
     private static final int X = -29120, Y = 166, Z = 36416;
     private static final double R = 40 / Math.PI;
     private static final int[][] POINTS = {{-28675,70,36560},{-28438,66,36440},
             {-27896,184,36328},{-27320,104,36664},{-26472,136,36536}};
     private long control, start, lastSample, finish;
     private boolean done;
-    private int shot;
+    private QueueWork queues;
+    private int shot, recordedLaps;
     private volatile boolean imagePending;
     private volatile Exception imageError;
 
@@ -69,7 +70,25 @@ public class Flight implements ClientModInitializer {
         f.setAccessible(true);
         return f.get(o);
     }
-    private static void sample(Minecraft mc) throws ReflectiveOperationException {
+    private static void opacity(Object manager, Map<?,?> resident) throws ReflectiveOperationException {
+        var instances = (List<?>)field(field(manager, "table"), "instanceList");
+        int dryUncovered = 0, dryCovered = 0, wet = 0, mismatches = 0;
+        for (var entry : resident.entrySet()) {
+            if ((Long)entry.getKey() >= 0) continue;
+            var geom = entry.getValue();
+            boolean dry = (boolean)field(geom, "solidMacroTile");
+            boolean covered = (long)field(geom, "fineMask") != 0;
+            int index = (int)field(geom, "instanceIndex");
+            boolean opaque = (boolean)field(instances.get(index), "forceOpaque");
+            if (opaque != (dry && !covered)) mismatches++;
+            if (!dry) wet++;
+            else if (covered) dryCovered++;
+            else dryUncovered++;
+        }
+        mark("OPACITY dryUncovered="+dryUncovered+" dryCovered="+dryCovered+" wet="+wet+" mismatches="+mismatches);
+        if (mismatches != 0) throw new IllegalStateException("Voxy opacity flags differ from published geometry");
+    }
+    private void sample(Minecraft mc) throws ReflectiveOperationException {
         var rt = Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
         var f = rt.getDeclaredField("INSTANCE");
         f.setAccessible(true);
@@ -77,10 +96,8 @@ public class Flight implements ClientModInitializer {
         var resident = (Map<?,?>)field(manager, "resident");
         var plans = (Map<?,?>)field(manager, "lodTiles");
         var line = new StringBuilder("WORK resident=").append(resident.size()).append(" planned=").append(plans.size());
-        for (String n : new String[]{"missing","reextract"}) {
-            line.append(" ").append(n).append("=").append(((Collection<?>)field(manager,n)).size());
-        }
-        line.append(" inFlight=").append(((Map<?,?>)field(manager,"inFlight")).size());
+        if (queues == null) queues = new QueueWork(manager);
+        queues.appendTo(line);
         line.append(" active=").append(field(manager, "activeTasks"));
         for (int[] p : POINTS) {
             int sx = p[0] >> 4, sy = p[1] >> 4, sz = p[2] >> 4;
@@ -89,13 +106,13 @@ public class Flight implements ClientModInitializer {
             Object g = resident.get(key), plan = plans.get(key);
             boolean tile = g != null && ((long)field(g,"fineMask") &
                     (1L << ((sx&3) + 4*(sz&3) + 16*(sy&3)))) == 0;
-            boolean updating = ((Map<?,?>)field(manager,"inFlight")).containsKey(key) ||
-                    ((Set<?>)field(manager,"queuedReextract")).contains(key);
+            boolean updating = queues.pending(key);
             line.append(" x").append(p[0]).append("=").append(tile ? "tile" : "absentOrFine")
                     .append("/").append(plan == null ? "-" : field(plan,"lod"))
                     .append(updating ? "/pending" : "/settled");
         }
         mark(line + " pos=" + mc.player.position());
+        if (checkOpacity) opacity(manager, resident);
     }
     private void tick(Minecraft mc) throws Exception {
         if (done || mc.level == null || mc.player == null) return;
@@ -147,12 +164,20 @@ public class Flight implements ClientModInitializer {
         else if (t < 48) { angle=Math.PI*(t-44)/4; dx=440+R*Math.sin(angle); dz=R*(1-Math.cos(angle)); }
         else if (t < 92) { dx=440-10*(t-48); dz=2*R; angle=Math.PI; }
         else { angle=Math.PI+Math.PI*(t-92)/4; dx=R*Math.sin(angle); dz=R*(1-Math.cos(angle)); }
-        if (elapsed >= 96.0*laps) { dx=0; dz=0; angle=0; finish=n; }
+        int completed = (int)(elapsed / 96);
+        boolean sampleLap = laps > 1 && completed > recordedLaps;
+        if (sampleLap || completed >= laps) { dx=0; dz=0; angle=0; }
+        if (completed >= laps) finish=n;
         var p = mc.player;
         p.setDeltaMovement(0,0,0);
         p.setPos(X+dx,Y,Z+dz);
         p.setYRot((float)(Math.toDegrees(angle)-90));
         p.setXRot(4);
+        if (sampleLap) {
+            recordedLaps = completed;
+            mark("LAP " + completed);
+            sample(mc);
+        }
         if (finish != 0) mark(String.format(Locale.ROOT,"END elapsed=%.6f",elapsed));
     }
 }
