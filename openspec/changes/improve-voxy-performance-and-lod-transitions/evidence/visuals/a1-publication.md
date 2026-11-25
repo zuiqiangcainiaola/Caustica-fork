@@ -22,7 +22,7 @@
 
 - 原始文件根目录为 `D:\biancheng\game\Caustica-fork\build\voxy-visuals-b`。实例目录分别为 `a1-d97a729-terrain-native`、`a1-96eb28e-terrain-native`、`a1-d97a729-terrain-rr`、`a1-96eb28e-terrain-rr`。
 - 原生第一轮前缀为 `tower-traverse`，第二轮为 `tower-traverse-hold`。RR 前缀为 `tower-traverse`。各实例内 `<前缀>.tsv` 记录逐帧单调时钟、镜头与已发布来源，`<前缀>.capture.json` 记录帧数与墙钟实速，`<前缀>.replay.txt` 是实际执行的输入。完整原图为 `screenshots\<前缀>-<六位帧号>.png`。带停稳段的两版两种分辨率录像为 `<前缀>-part1.mp4`，由原始 PNG 与对应的单调时间戳导出。
-- 四份 MP4 的容器时长逐份与原始帧墙钟核对。原生基线、候选分别为 30.277 和 31.011 秒，RR 基线、候选分别为 30.953 和 30.456 秒；与对应 TSV 的差值均小于 2 毫秒。
+- 四份 MP4 的容器时长逐份与原始帧墙钟核对。原生基线、候选分别为 30.277 和 31.011 秒，RR 基线、候选分别为 30.953 和 30.456 秒，与对应 TSV 的差值均小于 2 毫秒。每段另在起步、去程三个四分位、折返点、回程三个四分位与终点逐一解码，核对对应原图和位置。缩至 96×54 后，各片最大平均 RGB 绝对误差均低于 3/255。画面从起点至途中最大变化在 20.32～21.35/255。含每个坐标、源帧号和视频 PTS 的结果在原实例的 `*-part1.video-check.json`。
 - 在工作树 `C:\Users\13099\.codex\worktrees\bd81\Caustica-fork` 执行下方命令可用新文件名重拍。两版安装 JAR 和快照 SHA-256 在 `formal.ps1` 内核对。原诊断快照 82→83、241→242 的记录在本目录的 README 中。
 
 ```powershell

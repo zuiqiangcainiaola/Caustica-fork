@@ -1,7 +1,8 @@
 param(
     [ValidateSet('priority','terrain','terrain-after-priority','light')][string]$Batch='priority',
     [ValidateSet('native','rr')][string]$Mode='native',
-    [ValidateSet('96eb28e','19a8166')][string]$Candidate='19a8166',
+    [ValidatePattern('^[0-9a-f]{7,40}$')][string]$Candidate='19a8166',
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$CandidateSha256,
     [switch]$OnlyCandidate,
     [string]$Take,
     [switch]$PrepareOnly
@@ -13,12 +14,16 @@ $queues=(Resolve-Path 'build/voxy-visuals/a1-wallclock-queues').Path
 $digests=@{
     '96eb28e'='6645D0D652BC9111AD01C6791CC329EFB3D2FC7B89AADEBFDBE1693AB7398A4C'
     '19a8166'='0D94129D92532DF74075080BB7F9D5D23C0225896EF19FCB998595243F8C43E5'
+    '877ff8b'='150A18F64FA115B43D1473C21691EF56E7D199432ACBC35CA9936B7B24743514'
+    '60d5d78'='9C08F0EB74829E46743A499CD681C270CF85EB4129FA1B880CDC3E52CC197BFF'
 }
+if(!$CandidateSha256){$CandidateSha256=$digests[$Candidate]}
+if(!$CandidateSha256){throw "Supply the integrated JAR SHA-256 for $Candidate"}
 $versions=@()
 if(!$OnlyCandidate){
     $versions+=@{id='d97a729'; jar="$archive/voxy-phase4/phase3-caustica-0.5.jar"; sha='866E0B4DC0DBE3D62E4182BE9E4568779D8514CCDE4DFD69428DE189B618EBBA'}
 }
-$versions+=@{id=$Candidate; jar="$archive/voxy-integration/caustica-$Candidate.jar"; sha=$digests[$Candidate]}
+$versions+=@{id=$Candidate; jar="$archive/voxy-integration/caustica-$Candidate.jar"; sha=$CandidateSha256}
 $snapshot='4C486BA996B2B891394F1C9B6F99DD162270ED2A860770BCE01486EC272B76BD'
 if((Get-FileHash -LiteralPath "$archive/voxy-integration/OSHACRA-performance-a1.zip").Hash -ne $snapshot){throw 'Formal snapshot digest changed'}
 $profiles=if($Batch -eq 'light'){@('light','off')}else{@('terrain')}
