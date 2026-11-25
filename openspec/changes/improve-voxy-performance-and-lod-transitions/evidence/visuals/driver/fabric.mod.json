@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"visualflight","version":"1","name":"Visual flight capture","environment":"client","entrypoints":{"client":["visual.Flight"]},"mixins":["visual.mixins.json"]}

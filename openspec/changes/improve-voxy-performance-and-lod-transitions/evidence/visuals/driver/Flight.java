@@ -1,0 +1,122 @@
+package visual;
+import java.io.*;
+import java.nio.file.*;
+import java.lang.reflect.Field;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+
+// Test-only companion to the archived command/inspection probe.
+public class Flight implements ClientModInitializer {
+    public static final ThreadLocal<Object> workerPlan=new ThreadLocal<>();
+    private static final Map<Object,Object> sources=Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Class<?>,Optional<java.lang.reflect.Method>> blendMethods=new ConcurrentHashMap<>();
+    private static final Map<Class<?>,Map<String,Field>> fields=new ConcurrentHashMap<>();
+    private static Object read(Object target,Class<?> type,String name) {
+        try {
+            Field field=fields.computeIfAbsent(type,k->new ConcurrentHashMap<>()).computeIfAbsent(name,k->{
+                try { var f=type.getDeclaredField(k); f.setAccessible(true); return f; }
+                catch(ReflectiveOperationException ex){throw new IllegalStateException(ex);}
+            });
+            return field.get(target);
+        } catch(IllegalAccessException ex){throw new IllegalStateException(ex);}
+    }
+    private static Object read(Object target,String name){return read(target,target.getClass(),name);}
+    public static void upload(Object task,Object prepared){
+        long key=(long)read(task,"key");
+        Object source=key<0?workerPlan.get():(boolean)read(task,"voxy")?"voxy-fine":"native";
+        if(source!=null)sources.put(read(prepared,"material"),source);
+        workerPlan.remove();
+    }
+    private static long key(int x,int y,int z) {
+        return (x&0x3ffffffL)|((z&0x3ffffffL)<<26)|((y&0x7ffL)<<52);
+    }
+    private static String owner(Object terrain,int[] p){
+        int x=p[0]>>4,y=p[1]>>4,z=p[2]>>4;
+        var map=(Map<?,?>)read(terrain,"resident");
+        Object geom=map.get(key(x,y,z));
+        if(geom==null){
+            geom=map.get(Long.MIN_VALUE|key(x&~3,y&~3,z&~3));
+            if(geom==null)return "missing";
+            if(((long)read(geom,"fineMask")&(1L<<((x&3)+4*(z&3)+16*(y&3))))!=0)return "masked";
+        }
+        Object source=sources.getOrDefault(read(geom,"material"),"unknown");
+        if(source instanceof String text)return text;
+        var fn=blendMethods.computeIfAbsent(source.getClass(),type->{
+            try {var f=type.getDeclaredMethod("blend",int.class,int.class); f.setAccessible(true);return Optional.of(f);}
+            catch(NoSuchMethodException ex){return Optional.empty();}
+        });
+        if(fn.isEmpty())return source.toString();
+        try{
+            // The two selection passes mirror meshTile for the occupied cell containing this point.
+            var grid=source.getClass().getDeclaredMethod("gridLod");grid.setAccessible(true);
+            int spacing=1<<(int)grid.invoke(source);
+            int dx=(p[0]&63)&-spacing,dz=(p[2]&63)&-spacing;
+            int weighted=(int)fn.get().invoke(source,dx,dz);
+            int width=1<<(1+(weighted>>8));
+            return source+" blend="+fn.get().invoke(source,dx&-width,dz&-width);
+        }catch(ReflectiveOperationException ex){throw new IllegalStateException(ex);}
+    }
+    private record Pose(int ticks,double x,double y,double z,float yaw,float pitch,boolean raw){}
+    private static List<Pose> poses;
+    private static int[][] points;
+    private static int leg,tick,number;
+    private static String name;
+    private static BufferedWriter log;
+    private static Object terrain;
+    private static boolean raw;
+    private static long start;
+    public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(mc->{
+        if(mc.level==null||mc.player==null)return;
+        try {step(mc);} catch(Exception ex){throw new IllegalStateException("visual route",ex);}
+    });}
+    private static void step(Minecraft mc)throws Exception {
+        if(poses==null){
+            Path dir=mc.gameDirectory.toPath(),job=dir.resolve("flight.txt");
+            if(!Files.exists(job))return;
+            var rows=Files.readAllLines(job);
+            name=rows.get(0);
+            String[] xyz=rows.get(1).split(";");
+            points=new int[xyz.length][];
+            for(int i=0;i<xyz.length;i++)points[i]=Arrays.stream(xyz[i].split(" ")).mapToInt(Integer::parseInt).toArray();
+            var path=new ArrayList<Pose>();
+            for(String row:rows.subList(2,rows.size())){
+                if(row.isBlank())continue;
+                var v=row.split(" ");
+                path.add(new Pose(Integer.parseInt(v[0]),Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),Float.parseFloat(v[4]),Float.parseFloat(v[5]),v[6].equals("raw")));
+            }
+            var rt=Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
+            terrain=read(null,rt,"INSTANCE");
+            log=Files.newBufferedWriter(dir.resolve(name+".tsv"),StandardOpenOption.CREATE_NEW);
+            log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+"\n");
+            Files.delete(job);
+            poses=path;leg=tick=number=0;start=System.nanoTime();
+        }
+        if(leg>=poses.size()){log.close();poses=null;System.out.println("FLIGHT DONE "+name);return;}
+        Pose dest=poses.get(leg),src=poses.get(Math.max(0,leg-1));
+        double t=Math.min(1,(++tick)/(double)dest.ticks);
+        raw=dest.raw;
+        mc.player.setPos(src.x+(dest.x-src.x)*t,src.y+(dest.y-src.y)*t,src.z+(dest.z-src.z)*t);
+        mc.player.setYRot((float)(src.yaw+Math.IEEEremainder(dest.yaw-src.yaw,360)*t));
+        mc.player.setXRot((float)(src.pitch+(dest.pitch-src.pitch)*t));
+        if(tick>=dest.ticks){leg++;tick=0;}
+    }
+    public static void frame(){
+        if(poses==null)return;
+        var mc=Minecraft.getInstance();
+        var cam=mc.gameRenderer.mainCamera();
+        var pos=cam.position();long now=System.nanoTime();
+        try{
+            StringBuilder line=new StringBuilder().append(number).append('\t').append(now).append('\t').append(now-start)
+                .append('\t').append(leg).append('\t').append(tick).append('\t').append(pos.x).append('\t').append(pos.y).append('\t').append(pos.z)
+                .append('\t').append(cam.yRot()).append('\t').append(cam.xRot()).append('\t').append(raw);
+            for(int[] p:points)line.append('\t').append(owner(terrain,p));
+            log.write(line+"\n");
+            if(raw)Screenshot.grab(mc.gameDirectory,String.format(Locale.ROOT,"%s-%06d.png",name,number),mc.gameRenderer.mainRenderTarget(),1,m->{});
+            number++;
+        }catch(IOException ex){throw new UncheckedIOException(ex);}
+    }
+}
