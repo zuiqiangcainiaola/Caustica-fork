@@ -1,0 +1,29 @@
+--- a/src/main/java/dev/comfyfluffy/caustica/rt/terrain/RtSectionTable.java
++++ b/src/main/java/dev/comfyfluffy/caustica/rt/terrain/RtSectionTable.java
+@@ -191,7 +191,8 @@
+     RtAccel.Instance instanceFor(SectionGeom geom, int rbx, int rby, int rbz) {
+         float[] xform = {1, 0, 0, geom.sx - rbx, 0, 1, 0, geom.sy - rby,
+                 0, 0, 1, geom.sz - rbz};
+-        return new RtAccel.Instance(xform, geom.blas.deviceAddress, geom.slot);
++        int mask = geom.key < 0 && geom.fineMask == -1L ? 0 : 0xFF;
++        return new RtAccel.Instance(xform, geom.blas.deviceAddress, geom.slot, mask);
+     }
+ 
+     /** GPU residency for one section: shader attributes + compacted BLAS + world section origin. */
+--- a/src/main/java/dev/comfyfluffy/caustica/rt/terrain/RtTerrain.java
++++ b/src/main/java/dev/comfyfluffy/caustica/rt/terrain/RtTerrain.java
+@@ -1807,8 +1807,13 @@
+         for (long key : dirtyCoverage) {
+             var g = resident.get(key);
+             if (g != null) {
+-                g.fineMask = fineCoverage.get(key);
++                long mask = fineCoverage.get(key);
++                boolean crossedFullCoverage = (mask == -1L) != (g.fineMask == -1L);
++                g.fineMask = mask;
+                 table.write(g);
++                if (crossedFullCoverage) {
++                    table.instanceList.set(g.instanceIndex, table.instanceFor(g, baseX, baseY, baseZ));
++                }
+             }
+         }
+         dirtyCoverage.clear();

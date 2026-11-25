@@ -1,0 +1,13 @@
+{
+  "backend": "Slang C++ CPU target / MinGW",
+  "cases": 63491,
+  "material_examples": 3,
+  "finite_binary16_patterns_per_channel": 63488,
+  "half_channels": 9,
+  "record_stride_bytes": 48,
+  "packed_uint32_compares": 761892,
+  "reconstructed_uint32_compares": 1333311,
+  "camera_surface_sha256": "58c3afad3c7e8c3e2267388a8c0b98e182a02aec9e6bc3219e62f668eae0c7ff",
+  "world_common_sha256": "4cf24c42687ab5cdab50a8e9c238d98a4ee803cda5ebfa08f77f4c9d9ba2c367",
+  "status": "passed"
+}

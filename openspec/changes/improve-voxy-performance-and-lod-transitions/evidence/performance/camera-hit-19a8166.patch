@@ -1,0 +1,171 @@
+diff --git a/shaders/world/camera_surface.slang b/shaders/world/camera_surface.slang
+new file mode 100644
+--- /dev/null
++++ b/shaders/world/camera_surface.slang
+@@ -0,0 +1,49 @@
++// Alternate contents of the existing split slot for an unsplit camera surface.
++import world_common;
++
++public static const uint PATH_HAS_CAMERA_SURFACE = 1u << 12u;
++
++// Same std430 stride as PackedPathSegment. Use uint pairs for existing half
++// channels without introducing a storageBuffer16BitAccess requirement.
++public struct PackedCameraSurface {
++    public float3 rd;
++    public float hitT;
++    public uint albedoRG;
++    public uint normalXY;
++    public uint albedoBNormalZ;
++    public uint f0RG;
++    public float f0B;
++    public uint flags;
++    public uint roughMetal;
++    public uint emissionSss;
++};
++
++public PackedCameraSurface packCameraSurface(float3 rd, Payload p) {
++    PackedCameraSurface s;
++    s.rd = rd;
++    s.hitT = p.hitT;
++    s.albedoRG = packHalf2(float2(p.albedo.xy));
++    s.normalXY = packHalf2(float2(p.normal.xy));
++    s.albedoBNormalZ = packHalf2(float2(p.albedo.z, p.normal.z));
++    s.f0RG = packHalf2(float2(p.f0.xy));
++    s.f0B = float(p.f0.z);
++    s.flags = p.flags;
++    s.roughMetal = p.roughMetal;
++    s.emissionSss = p.emissionSss;
++    return s;
++}
++
++public Payload unpackCameraSurface(PackedCameraSurface s, uint rayCone) {
++    Payload p = {};
++    float2 bAndZ = unpackHalf2(s.albedoBNormalZ);
++    p.albedo = half3(float3(unpackHalf2(s.albedoRG), bAndZ.x));
++    p.normal = half3(float3(unpackHalf2(s.normalXY), bAndZ.y));
++    p.f0 = half3(float3(unpackHalf2(s.f0RG), s.f0B));
++    p.hitT = s.hitT;
++    p.flags = s.flags;
++    p.roughMetal = s.roughMetal;
++    p.emissionSss = s.emissionSss;
++    p.rayCone = rayCone;
++    // motionPrev was consumed by Pass A; iorTransmission is dielectric-only.
++    return p;
++}
+diff --git a/shaders/world/world.rgen.slang b/shaders/world/world.rgen.slang
+--- a/shaders/world/world.rgen.slang
++++ b/shaders/world/world.rgen.slang
+@@ -23,6 +23,7 @@
+ import math;
+ import medium;
+ import segment;
++import camera_surface;
+ import water;
+ import trace;
+ import water_volume;
+@@ -33,7 +34,8 @@
+ #endif
+ import lighting;
+ 
+-public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVolumeConsumed) {
++public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVolumeConsumed,
++                        uint cameraSurfaceIndex) {
+     float3 L = float3(0.0, 0.0, 0.0);
+     float3 ro = seg.ro;
+     float3 rd = seg.rd;
+@@ -80,16 +82,22 @@
+         // closest-hit for dielectric handling. Geometry is double-sided; the chit flips the normal.
+         // Primary (bounce 0) is the camera ray (CULL_PRIMARY): sees particles but not the first-person
+         // player. Bounce rays are secondary (CULL_SECONDARY): exclude particles, include the player.
++        if (bounce == 0 && cameraSurfaceIndex != PATH_NO_NEXT) {
++            PackedCameraSurface hit = ConstPtr<PackedCameraSurface>(pc.pathQueueAddr)[cameraSurfaceIndex];
++            // The full-precision t belongs to the original jittered camera ray,
++            // not the oct16 direction in the continuation.
++            rd = hit.rd;
++            payload = unpackCameraSurface(hit, packHalf2(float2(rayConeWidth, rayConeSpread)));
++        } else {
+ #ifdef CAUSTICA_ENABLE_EXT_SER
+-        // SER lifetime phase: keep paths that are not roulette-eligible, paths that may terminate via
+-        // roulette, and paths guaranteed to end at the bounce cap in separate coherence groups.
+-        uint pathPhaseHint = bounce >= maxBounces ? 2u : (bounce >= rrStart ? 1u : 0u);
+-        traceRadianceReordered(bounce == 0 ? CULL_PRIMARY : CULL_SECONDARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
+-                               showCelestial, rayConeWidth, rayConeSpread, pathPhaseHint);
++            uint pathPhaseHint = bounce >= maxBounces ? 2u : (bounce >= rrStart ? 1u : 0u);
++            traceRadianceReordered(bounce == 0 ? CULL_PRIMARY : CULL_SECONDARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
++                                   showCelestial, rayConeWidth, rayConeSpread, pathPhaseHint);
+ #else
+-        traceRadiance(bounce == 0 ? CULL_PRIMARY : CULL_SECONDARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
+-                      showCelestial, rayConeWidth, rayConeSpread);
++            traceRadiance(bounce == 0 ? CULL_PRIMARY : CULL_SECONDARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
++                          showCelestial, rayConeWidth, rayConeSpread);
+ #endif
++        }
+ 
+         float segmentDistance = payload.hitT < 0.0 ? 10000.0 : payload.hitT;
+         bool skipConsumedCameraSegment = airVolumeConsumed && bounce == 0;
+@@ -441,8 +449,10 @@
+         PackedPathSegment packed = queue[recordIndex];
+         PathSegment segment = unpackPathSegment(packed);
+         bool airVolumeConsumed = (packed.pathFlags & PATH_AIR_VOLUME_CONSUMED) != 0u;
++        uint cameraSurfaceIndex = (packed.pathFlags & PATH_HAS_CAMERA_SURFACE) != 0u
++                ? dimensions.x * dimensions.y + pixelIndex : PATH_NO_NEXT;
+         for (uint s = 0u; s < spp; ++s) {
+-            frameRadiance += tracePath(segment, uint2(pix), s + leaf * spp, airVolumeConsumed);
++            frameRadiance += tracePath(segment, uint2(pix), s + leaf * spp, airVolumeConsumed, cameraSurfaceIndex);
+         }
+         if (packed.nextRecord == PATH_NO_NEXT) {
+             break;
+diff --git a/shaders/world/world_primary.rgen.slang b/shaders/world/world_primary.rgen.slang
+--- a/shaders/world/world_primary.rgen.slang
++++ b/shaders/world/world_primary.rgen.slang
+@@ -18,6 +18,7 @@
+ import math;
+ import medium;
+ import segment;
++import camera_surface;
+ import water;
+ import trace;
+ import water_volume;
+@@ -30,6 +31,7 @@
+                                 uint splitRecord,
+                                 uint pixelIndex,
+                                 out uint nextRecord,
++                                out uint cameraSurfaceFlag,
+                                 out float3 prefixRadiance) {
+     float3 ro = seg.ro;
+     float3 rd = seg.rd;
+@@ -44,6 +46,7 @@
+     bool waterFog = (worldPush.flags & 32u) != 0u;
+     float waterFogStrength = clamp(worldPush.waterAnchor.w, 0.0, 2.0);
+     nextRecord = PATH_NO_NEXT;
++    cameraSurfaceFlag = 0u;
+     prefixRadiance = float3(0.0, 0.0, 0.0);
+ 
+     {
+@@ -108,6 +111,10 @@
+             float3 diffAlb = material == MATERIAL_PARTICLE
+                     ? float3(payload.albedo) : float3(payload.albedo) * (1.0 - metal);
+             if (bounce == 0) {
++                // Later guide probes may replace the global hit payload.
++                DevicePtr<PackedCameraSurface> surfaces = DevicePtr<PackedCameraSurface>(pc.pathQueueAddr);
++                surfaces[splitRecord] = packCameraSurface(rd, payload);
++                cameraSurfaceFlag = PATH_HAS_CAMERA_SURFACE;
+                 gv_normal = n;
+                 gv_hitCamRel = hitPos - worldPush.camOffset;
+                 gv_motionUseRefracted = false;
+@@ -303,12 +310,13 @@
+     PathSegment current = makePathSegment(origin, dir, float3(1.0, 1.0, 1.0),
+             cameraMedium, 0.0, rayConeSpread, seed, 0, true);
+     uint nextRecord;
++    uint cameraSurfaceFlag;
+     float3 prefixRadiance;
+     PathSegment terminal = tracePrimary(
+-            current, queue, splitRecord, pixelIndex, nextRecord, prefixRadiance);
++            current, queue, splitRecord, pixelIndex, nextRecord, cameraSurfaceFlag, prefixRadiance);
+     outImage[pix] = float4(prefixRadiance, 1.0);
+     PackedPathSegment packedTerminal = packPathSegment(terminal, nextRecord);
+-    packedTerminal.pathFlags |= PATH_AIR_VOLUME_CONSUMED;
++    packedTerminal.pathFlags |= PATH_AIR_VOLUME_CONSUMED | cameraSurfaceFlag;
+     queue[pixelIndex] = packedTerminal;
+ 
+     writeGuides(pix, dir, jndc, size, rayConeSpread);
