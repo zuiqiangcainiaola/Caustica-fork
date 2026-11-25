@@ -103,17 +103,8 @@ record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
     static int blendCells(int finer, int coarser, int fraction, int x, int y, int z) {
         if (finer == coarser || fraction == 0) return finer;
         if (finer == 0 || coarser == 0 || VoxySurface.isWater(finer) != VoxySurface.isWater(coarser)) {
-            int child = (x & 1) | ((z & 1) << 1) | ((y & 1) << 2);
-            int threshold = child * 32 + 16;
-            if (!VoxySurface.isWater(finer) && !VoxySurface.isWater(coarser)) {
-                // Identical window bays in different parent cells must not all change in one frame.
-                // Shuffle the eight subcell ranks per world-space parent. Keep liquid height order.
-                int hash = (x >> 1) * 0x1f1f1f1f ^ (y >> 1) * 0x6c8e9cf5 ^ (z >> 1) * 0x9e3779b9;
-                hash ^= hash >>> 16;
-                hash *= 0x85ebca6b;
-                hash ^= hash >>> 13;
-                threshold = (child ^ (hash & 7)) * 32 + 1 + ((hash >>> 3) & 30);
-            }
+            int threshold = VoxySurface.isWater(finer) || VoxySurface.isWater(coarser)
+                    ? childRank(x, y, z) * 32 + 16 : solidThreshold(x, y, z);
             return fraction >= threshold ? coarser : finer;
         }
         int result = 0;
@@ -123,6 +114,20 @@ record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
             result |= ((a * (256 - fraction) + b * fraction + 128) >> 8) << shift;
         }
         return result;
+    }
+
+    private static int childRank(int x, int y, int z) {
+        return (x & 1) | ((z & 1) << 1) | ((y & 1) << 2);
+    }
+
+    // Coordinates are world-space cells at the finer LOD. Independent parent permutations keep
+    // repeated facade bays from changing in lockstep in either occupancy or surface material.
+    static int solidThreshold(int x, int y, int z) {
+        int hash = (x >> 1) * 0x1f1f1f1f ^ (y >> 1) * 0x6c8e9cf5 ^ (z >> 1) * 0x9e3779b9;
+        hash ^= hash >>> 16;
+        hash *= 0x85ebca6b;
+        hash ^= hash >>> 13;
+        return (childRank(x, y, z) ^ (hash & 7)) * 32 + 1 + ((hash >>> 3) & 30);
     }
 
     boolean contains(int x, int z) {
