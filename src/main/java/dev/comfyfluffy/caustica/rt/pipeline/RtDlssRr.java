@@ -9,6 +9,7 @@ import dev.comfyfluffy.caustica.rt.accel.RtImage;
 import dev.comfyfluffy.caustica.mixin.GpuDeviceAccessor;
 import dev.comfyfluffy.caustica.ngx.NgxLibrary;
 import dev.comfyfluffy.caustica.ngx.NgxRuntime;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import org.joml.Matrix4fc;
 import org.lwjgl.vulkan.VK10;
 
@@ -65,6 +66,8 @@ public final class RtDlssRr {
     private long lastFrameNanos;
 
     private RtDlssRr() {
+        // The NGX feature survives level changes, but its previous image belongs to the old world.
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> resetHistory = true);
     }
 
     public boolean isReady() {
