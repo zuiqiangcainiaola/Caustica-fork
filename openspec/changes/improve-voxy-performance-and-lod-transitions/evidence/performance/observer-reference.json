@@ -1,0 +1,32 @@
+{
+  "48": {
+    "trial": "baseline-diag-48",
+    "product_sha256": "866e0b4dc0dbe3d62e4182be9e4568779d8514ccde4dfd69428de189b618ebba",
+    "screenshot_sha256": "43bcc5dab8bd39565a58a2ab26bde7387fd7a7b43be7957cc02b5312864e3fa1",
+    "capture_ns": 7517716525100,
+    "first_work_ns": 7515374657900,
+    "last_work_ns": 7517425278900,
+    "samples": 3,
+    "last_work": "resident=3859 planned=164 missing=0 reextract=0 inFlight=0 active=0 x-28675=tile/3/settled x-28438=tile/3/settled x-27896=absentOrFine/-/settled x-27320=absentOrFine/-/settled x-26472=absentOrFine/-/settled pos=(-29120.0, 166.0, 36416.0)"
+  },
+  "128": {
+    "trial": "baseline-diag-128",
+    "product_sha256": "866e0b4dc0dbe3d62e4182be9e4568779d8514ccde4dfd69428de189b618ebba",
+    "screenshot_sha256": "de5579ed7e53c16e03b907f10a40de0cc43e50fe945597b76b444c06894bc311",
+    "capture_ns": 7926374674900,
+    "first_work_ns": 7924232543600,
+    "last_work_ns": 7926329932900,
+    "samples": 3,
+    "last_work": "resident=4264 planned=607 missing=0 reextract=0 inFlight=0 active=0 x-28675=tile/3/settled x-28438=tile/3/settled x-27896=tile/4/settled x-27320=tile/4/settled x-26472=absentOrFine/-/settled pos=(-29120.0, 166.0, 36416.0)"
+  },
+  "256": {
+    "trial": "baseline-diag-256",
+    "product_sha256": "866e0b4dc0dbe3d62e4182be9e4568779d8514ccde4dfd69428de189b618ebba",
+    "screenshot_sha256": "7754c68ae0354002cbb7b6bad9b4229506977ad8e93d5fbee908f7a02bdec916",
+    "capture_ns": 7729920102200,
+    "first_work_ns": 7727816489600,
+    "last_work_ns": 7729865334900,
+    "samples": 3,
+    "last_work": "resident=4403 planned=746 missing=0 reextract=0 inFlight=0 active=0 x-28675=tile/3/settled x-28438=tile/3/settled x-27896=tile/4/settled x-27320=tile/4/settled x-26472=tile/4/settled pos=(-29120.0, 166.0, 36416.0)"
+  }
+}

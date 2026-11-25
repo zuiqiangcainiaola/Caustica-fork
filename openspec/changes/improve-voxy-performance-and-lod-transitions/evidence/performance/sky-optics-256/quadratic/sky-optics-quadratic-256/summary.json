@@ -1,0 +1,115 @@
+{
+  "sha256": "607b62a7aff38cae91abdd9be538beb584558d62f077beb5c470677d5d4f38e6",
+  "fixture_sha256": "e43e990c7c7d936f717383243507dd35e549c9e2b6c43640347fa11e646546f0",
+  "radius_chunks": 256,
+  "warmup_s": 60,
+  "laps": 1,
+  "images": false,
+  "load": false,
+  "jfr": false,
+  "opacity": false,
+  "route_s": 96,
+  "speed_blocks_s": 10,
+  "snapshot": "4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd",
+  "interval_source": "successful real vkQueuePresentKHR return; FG off",
+  "frame_intervals": 10318,
+  "seconds": 96.0537642,
+  "p95_ms": 10.2143,
+  "p99_ms": 10.841899999999999,
+  "at_most_16_7ms_pct": 99.73832138011242,
+  "at_most_33_3ms_pct": 99.99030819926342,
+  "over_50ms_count": 0,
+  "over_50ms_per_minute": 0.0,
+  "max_ms": 39.7576,
+  "gpu_total_peak_mib_full_process": 2018,
+  "non_successful_presents_on_route": 0,
+  "window_restores_on_route": 0,
+  "uninterrupted_presentation": true,
+  "route_work": {
+    "samples": 93,
+    "lodRefreshSupported": true,
+    "counts": {
+      "missing": {
+        "median": 0,
+        "max": 1221
+      },
+      "queuedReextract": {
+        "median": 0,
+        "max": 147
+      },
+      "lodRefresh": {
+        "median": 0,
+        "max": 266
+      },
+      "inFlight": {
+        "median": 0,
+        "max": 32
+      },
+      "queuedUnique": {
+        "median": 5,
+        "max": 1359
+      },
+      "pendingUnique": {
+        "median": 19,
+        "max": 1391
+      }
+    }
+  },
+  "route_gpu": {
+    "samples": 188,
+    "pstates": {
+      "P0": 186,
+      "P3": 2
+    },
+    "metrics": {
+      "utilization.gpu [%]": {
+        "samples": 188,
+        "min": 72.0,
+        "median": 100.0,
+        "mean": 99.45744680851064,
+        "max": 100.0
+      },
+      "power.draw [W]": {
+        "samples": 188,
+        "min": 65.14,
+        "median": 77.66,
+        "mean": 77.50420212765958,
+        "max": 87.94
+      },
+      "clocks.current.graphics [MHz]": {
+        "samples": 188,
+        "min": 1920.0,
+        "median": 2130.0,
+        "mean": 2129.68085106383,
+        "max": 2355.0
+      },
+      "clocks.current.sm [MHz]": {
+        "samples": 188,
+        "min": 1920.0,
+        "median": 2130.0,
+        "mean": 2129.68085106383,
+        "max": 2355.0
+      },
+      "clocks.current.memory [MHz]": {
+        "samples": 188,
+        "min": 7001.0,
+        "median": 8001.0,
+        "mean": 7990.36170212766,
+        "max": 8001.0
+      },
+      "temperature.gpu": {
+        "samples": 188,
+        "min": 83.39,
+        "median": 86.42,
+        "mean": 86.34574468085107,
+        "max": 88.36
+      }
+    }
+  },
+  "route_cpu": {
+    "samples": 191,
+    "java_cpu_seconds": 247.921875,
+    "java_mean_logical_cores": 2.6016632796992973,
+    "system_cpu_percent_median": 25.8
+  }
+}

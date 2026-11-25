@@ -1,0 +1,10 @@
+{
+  "trial": "material-60d5d78-256",
+  "product_sha256": "9c08f0eb74829e46743a499cd681c270cf85eb4129fa1b880cdc3e52cc197bff",
+  "screenshot_sha256": "967bdfcb14791d83951143c5b193378904c53c233a42cd14aa69c140ab628862",
+  "capture_ns": 20784585086700,
+  "first_work_ns": 20782337466500,
+  "last_work_ns": 20784428532300,
+  "samples": 3,
+  "last_work": "resident=4405 planned=746 missing=0 queuedReextract=1 lodRefresh=0 lodRefreshSupported=1 inFlight=0 queuedUnique=1 pendingUnique=1 active=0 publishedLights=13224 x-28675=tile/3/settled builtX-28675=3 x-28438=tile/3/settled builtX-28438=3 x-27896=tile/4/settled builtX-27896=4 x-27320=tile/4/settled builtX-27320=4 x-26472=tile/4/settled builtX-26472=4 pos=(-29120.0, 166.0, 36416.0)"
+}

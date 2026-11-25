@@ -1,0 +1,14 @@
+{
+  "sha256": "8ebab6a967880a5b8eec3bfbddfaccce2b1dd3833394c3af5b8c979f5294b775",
+  "fixture_sha256": "e43e990c7c7d936f717383243507dd35e549c9e2b6c43640347fa11e646546f0",
+  "radius_chunks": 256,
+  "warmup_s": 60,
+  "laps": 1,
+  "images": false,
+  "load": false,
+  "jfr": false,
+  "opacity": false,
+  "route_s": 96,
+  "speed_blocks_s": 10,
+  "snapshot": "4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd"
+}

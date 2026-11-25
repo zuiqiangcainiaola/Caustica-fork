@@ -10,4 +10,6 @@
 
 运行 `python -B tools/voxy-performance/observer_frames.py <schedule.json> <图片目录>`，分别在 `base/48` 至 `new/256` 中保存两版三档的原始 1920×1080 `observer-2.png` 和对应 `observer.json`。采集器从最近一轮开始查找，要求相机在约定观察点，照片之前至少 2 秒的相关地标均有驻留几何，其细层遮盖位为零、待办归零且层级记录稳定。每轮冷/热首显的完整截图继续保存在原始实例中。
 
+旧 `observer-48.png`、`observer-128.png`、`observer-256.png` 与三个 `baseline-diag-<半径>/screenshots/observer-2.png` 逐字节相同。三张图在取证时均满足上述驻留条件。[旧图哈希、拍摄时间与瓦片记录](observer-reference.json)
+
 2026-11-26 离线复核了 34 个运行位置与各档交替顺序。用 `baseline-diag-256-repeat` 留存的全部天空线样图重新关联同一客户端 tick 的地形记录，得到冷启动首处 7.898 秒、整组 8.151 秒、连续 2 秒确认于 10.154 秒。热缓存首处及整组均为 0.081 秒，确认于 2.165 秒。新版关联所得各时间与该次历史报告一致，重算文件在工作树下 `build/voxy-performance/landmark-join-check`。正式候选的三次中位数须用将来的独立运行生成。
