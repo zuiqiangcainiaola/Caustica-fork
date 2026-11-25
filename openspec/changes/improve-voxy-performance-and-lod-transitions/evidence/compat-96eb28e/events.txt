@@ -1,0 +1,396 @@
+
+## 96eb28e-dimension-first/first
+[12:53:45] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+P4 20.172 READY (1048.5, 3.0, 1272.5)
+P4 20.318 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0
+[12:53:51] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[12:53:51] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+P4 20.579 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@2#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@2#0
+P4 22.223 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2044343049 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2044343049
+P4 45.369 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2044343049 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2044343049
+P4 45.423 SHOT unified-before-end eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 45.470 cmd gamemode spectator @a
+P4 45.521 cmd execute in minecraft:the_end run tp @a 1048.5 3 1272.5 180 0
+P4 46.004 STATE x1032 loaded=false L0=- L2=- base=- gpu=none@-#0 x1064 loaded=false L0=- L2=Block{minecraft:air} base=- gpu=none@-#0
+P4 50.624 cmd execute as @a at @s if dimension minecraft:the_end run say C_END
+[12:54:21] [Server thread/INFO]: [Not Secure] [CausticaTest] C_END
+[12:54:21] [Render thread/INFO]: [System] [CHAT] [CausticaTest] C_END
+P4 50.675 DISK 1032 12 1036 L0_page=false/total=0 L2_page=false/total=0
+P4 50.724 STATE x1032 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0
+P4 50.773 SHOT unified-end eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 50.824 cmd execute in minecraft:overworld run tp @a 1048.5 3 1272.5 180 0
+P4 50.877 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0
+P4 52.725 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#31898557 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#31898557
+P4 72.942 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#31898557 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#31898557
+P4 72.975 SHOT unified-returned eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 73.042 EXIT
+[12:54:43] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[12:54:44] [Render thread/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+
+## candidate-live/live
+[12:55:38] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+P4 20.013 READY (1048.5, 3.0, 1272.5)
+P4 20.024 STATE x1032 loaded=false L0=- L2=- base=- gpu=none@-#0 x1064 loaded=false L0=- L2=Block{minecraft:air} base=- gpu=none@-#0
+P4 20.037 DISK 1032 12 1036 L0_page=false/total=228 L2_page=false/total=28
+P4 20.043 DISK 1064 12 1036 L0_page=false/total=228 L2_page=false/total=28
+[12:55:43] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[12:55:43] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+P4 26.008 STATE x1032 loaded=true L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0 x1064 loaded=true L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0
+P4 26.553 STATE x1032 loaded=true L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=true L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0
+P4 28.058 ARRIVE (1048.5, 3.0, 1039.5)
+P4 33.155 cmd fill 1026 -60 1030 1038 35 1042 minecraft:red_concrete
+P4 33.206 cmd fill 1058 -60 1030 1070 27 1042 minecraft:yellow_concrete
+P4 39.358 STATE x1032 loaded=true L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=true L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=none@-#0
+P4 39.701 UNLOAD 64 64
+P4 39.703 UNLOAD 66 64
+P4 39.908 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=none@-#0
+P4 45.653 ARRIVE (1048.5, 3.0, 1272.5)
+P4 45.756 SHOT candidate-live-double-000 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 46.756 SHOT candidate-live-double-001 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 47.759 SHOT candidate-live-double-002 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 48.759 SHOT candidate-live-double-003 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 49.809 SHOT candidate-live-double-004 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 50.255 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#892053248 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@2#892053248
+P4 50.811 SHOT candidate-live-double-005 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 51.854 SHOT candidate-live-double-006 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 52.860 SHOT candidate-live-double-007 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 53.910 SHOT candidate-live-double-008 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 54.957 SHOT candidate-live-double-009 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 55.958 SHOT candidate-live-double-010 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 56.960 SHOT candidate-live-double-011 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 58.006 SHOT candidate-live-double-012 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 59.055 SHOT candidate-live-double-013 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 60.057 SHOT candidate-live-double-014 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 61.081 SHOT candidate-live-double-015 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 62.083 SHOT candidate-live-double-016 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 63.085 SHOT candidate-live-double-017 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 64.087 SHOT candidate-live-double-018 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 65.122 SHOT candidate-live-double-019 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 66.125 SHOT candidate-live-double-020 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 67.129 SHOT candidate-live-double-021 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 68.133 SHOT candidate-live-double-022 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 69.135 SHOT candidate-live-double-023 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 70.171 SHOT candidate-live-double-024 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 71.174 SHOT candidate-live-double-025 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 72.177 SHOT candidate-live-double-026 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 73.179 SHOT candidate-live-double-027 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 74.182 SHOT candidate-live-double-028 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 75.185 SHOT candidate-live-double-029 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 76.187 SHOT candidate-live-double-030 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 77.223 SHOT candidate-live-double-031 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 78.225 SHOT candidate-live-double-032 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 79.228 SHOT candidate-live-double-033 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 80.230 SHOT candidate-live-double-034 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 81.233 SHOT candidate-live-double-035 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 82.235 SHOT candidate-live-double-036 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 83.237 SHOT candidate-live-double-037 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 84.274 SHOT candidate-live-double-038 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 85.275 SHOT candidate-live-double-039 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 86.277 SHOT candidate-live-double-040 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 87.280 SHOT candidate-live-double-041 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 88.284 SHOT candidate-live-double-042 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 89.286 SHOT candidate-live-double-043 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 90.323 SHOT candidate-live-double-044 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 90.824 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#892053248 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@2#892053248
+P4 90.857 DISK 1032 12 1036 L0_page=true/total=612 L2_page=true/total=44
+P4 90.925 DISK 1064 12 1036 L0_page=true/total=612 L2_page=true/total=44
+P4 90.958 SHOT candidate-live-double eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 91.427 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1450967621 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@2#1450967621
+P4 91.728 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#382331473 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@2#382331473
+P4 92.028 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1183505269 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1183505269
+P4 92.330 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#613163161 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#613163161
+P4 92.632 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1634975170 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1634975170
+P4 92.932 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#234533918 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#234533918
+P4 93.232 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#317077674 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#317077674
+P4 93.531 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#707311574 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#707311574
+P4 93.833 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#49616064 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#49616064
+P4 94.133 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#230229611 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#230229611
+P4 94.434 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1067058470 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1067058470
+P4 94.736 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#535489359 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#535489359
+P4 95.004 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1515613120 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1515613120
+P4 95.271 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#995412514 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#995412514
+P4 95.572 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1603854563 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1603854563
+P4 95.873 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1240563603 x1064 loaded=false L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=macro@1#1240563603
+P4 97.377 STATE x1032 loaded=true L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=fine@1#1240563603 x1064 loaded=true L0=Block{minecraft:yellow_concrete} L2=Block{minecraft:yellow_concrete} base=Block{minecraft:dirt} gpu=fine@1#1240563603
+P4 99.415 ARRIVE (1048.5, 3.0, 1039.5)
+P4 104.528 cmd fill 1058 -60 1030 1070 27 1042 minecraft:air
+P4 104.825 STATE x1032 loaded=true L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=fine@1#1240563603 x1064 loaded=true L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=fine@1#1240563603
+P4 110.003 UNLOAD 64 64
+P4 110.005 UNLOAD 66 64
+P4 110.171 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=fine@1#1240563603 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=fine@1#1240563603
+P4 111.374 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=fine@1#607596412 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=fine@1#607596412
+P4 111.676 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=fine@1#1833877850 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=fine@1#1833877850
+P4 111.976 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1361935070 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#1361935070
+P4 112.277 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#2074955738 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#2074955738
+P4 112.579 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1106329685 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#1106329685
+P4 112.880 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#450807405 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#450807405
+P4 113.181 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#2116243223 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#2116243223
+P4 113.482 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#84887457 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#84887457
+P4 113.782 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#66991795 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#66991795
+P4 114.083 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#956605455 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#956605455
+P4 114.383 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#128650678 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#128650678
+P4 114.684 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#803339282 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#803339282
+P4 114.985 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@1#1049234303 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@1#1049234303
+P4 115.285 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1005269345 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1005269345
+P4 115.585 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1627806317 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1627806317
+P4 115.887 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1540814032 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1540814032
+P4 115.954 ARRIVE (1048.5, 3.0, 1272.5)
+P4 116.054 SHOT candidate-live-single-000 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 116.154 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2000169250 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2000169250
+P4 117.056 SHOT candidate-live-single-001 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 118.059 SHOT candidate-live-single-002 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 119.060 SHOT candidate-live-single-003 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 120.061 SHOT candidate-live-single-004 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 121.066 SHOT candidate-live-single-005 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 122.068 SHOT candidate-live-single-006 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 123.070 SHOT candidate-live-single-007 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 124.071 SHOT candidate-live-single-008 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 125.074 SHOT candidate-live-single-009 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 126.078 SHOT candidate-live-single-010 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 127.081 SHOT candidate-live-single-011 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 128.084 SHOT candidate-live-single-012 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 129.088 SHOT candidate-live-single-013 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 130.123 SHOT candidate-live-single-014 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 131.123 SHOT candidate-live-single-015 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 132.126 SHOT candidate-live-single-016 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 133.128 SHOT candidate-live-single-017 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 134.130 SHOT candidate-live-single-018 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 135.131 SHOT candidate-live-single-019 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 136.133 SHOT candidate-live-single-020 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 137.137 SHOT candidate-live-single-021 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 138.174 SHOT candidate-live-single-022 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 139.175 SHOT candidate-live-single-023 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 140.178 SHOT candidate-live-single-024 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 141.181 SHOT candidate-live-single-025 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 142.184 SHOT candidate-live-single-026 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 143.187 SHOT candidate-live-single-027 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 144.221 SHOT candidate-live-single-028 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 145.223 SHOT candidate-live-single-029 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 146.226 SHOT candidate-live-single-030 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 147.227 SHOT candidate-live-single-031 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 148.229 SHOT candidate-live-single-032 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 149.233 SHOT candidate-live-single-033 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 150.236 SHOT candidate-live-single-034 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 151.237 SHOT candidate-live-single-035 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 152.272 SHOT candidate-live-single-036 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 153.273 SHOT candidate-live-single-037 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 154.274 SHOT candidate-live-single-038 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 155.275 SHOT candidate-live-single-039 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 156.278 SHOT candidate-live-single-040 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 157.281 SHOT candidate-live-single-041 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 158.284 SHOT candidate-live-single-042 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 159.286 SHOT candidate-live-single-043 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 160.321 SHOT candidate-live-single-044 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 161.123 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2000169250 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2000169250
+P4 161.156 SHOT candidate-live-single eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 161.224 EXIT
+[12:58:05] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[12:58:05] [Render thread/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+
+## candidate-live/cold
+[12:58:30] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+P4 20.782 READY (1048.5, 3.0, 1272.5)
+P4 20.792 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0
+P4 20.811 SHOT candidate-live-cold-cold-000 eye=(1048.5, 3.0, 1272.5) yaw=-180.0 pitch=0.0
+[12:58:36] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[12:58:36] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+P4 21.836 SHOT candidate-live-cold-cold-001 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 22.735 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#525916849 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#525916849
+P4 22.885 SHOT candidate-live-cold-cold-002 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 23.886 SHOT candidate-live-cold-cold-003 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 24.933 SHOT candidate-live-cold-cold-004 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 25.934 SHOT candidate-live-cold-cold-005 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 26.934 SHOT candidate-live-cold-cold-006 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 27.985 SHOT candidate-live-cold-cold-007 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 28.987 SHOT candidate-live-cold-cold-008 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 30.037 SHOT candidate-live-cold-cold-009 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 31.037 SHOT candidate-live-cold-cold-010 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 32.087 SHOT candidate-live-cold-cold-011 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 33.088 SHOT candidate-live-cold-cold-012 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 34.137 SHOT candidate-live-cold-cold-013 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 35.185 SHOT candidate-live-cold-cold-014 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 36.186 SHOT candidate-live-cold-cold-015 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 37.187 SHOT candidate-live-cold-cold-016 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 38.187 SHOT candidate-live-cold-cold-017 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 39.187 SHOT candidate-live-cold-cold-018 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 40.232 SHOT candidate-live-cold-cold-019 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 41.235 SHOT candidate-live-cold-cold-020 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 42.236 SHOT candidate-live-cold-cold-021 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 43.287 SHOT candidate-live-cold-cold-022 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 44.288 SHOT candidate-live-cold-cold-023 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 45.333 SHOT candidate-live-cold-cold-024 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 46.333 SHOT candidate-live-cold-cold-025 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 47.382 SHOT candidate-live-cold-cold-026 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 48.432 SHOT candidate-live-cold-cold-027 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 49.438 SHOT candidate-live-cold-cold-028 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 50.439 SHOT candidate-live-cold-cold-029 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 51.482 SHOT candidate-live-cold-cold-030 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 52.531 SHOT candidate-live-cold-cold-031 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 53.531 SHOT candidate-live-cold-cold-032 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 54.532 SHOT candidate-live-cold-cold-033 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 55.535 SHOT candidate-live-cold-cold-034 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 56.537 SHOT candidate-live-cold-cold-035 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 57.582 SHOT candidate-live-cold-cold-036 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 58.586 SHOT candidate-live-cold-cold-037 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 59.636 SHOT candidate-live-cold-cold-038 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 60.649 SHOT candidate-live-cold-cold-039 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 60.884 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#525916849 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#525916849
+P4 60.953 DISK 1032 12 1036 L0_page=true/total=612 L2_page=true/total=44
+P4 60.985 DISK 1064 12 1036 L0_page=true/total=612 L2_page=true/total=44
+P4 61.051 SHOT candidate-live-cold-cold eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 61.084 EXIT
+[12:59:16] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[12:59:17] [Render thread/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+
+## candidate-off/off-dimensions
+[12:59:44] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+P4 18.238 READY (1048.5, 3.0, 1272.5)
+P4 18.382 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@-#0
+P4 21.406 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@2#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@2#0
+[12:59:50] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[12:59:50] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+P4 23.058 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#666843460 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#666843460
+P4 56.409 SHOT candidate-off-saved eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 56.454 DISK 1320 -62 1288 L0_page=false/total=612 L2_page=false/total=44
+P4 56.959 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#154166614 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#154166614
+P4 57.254 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1493813033 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1493813033
+P4 57.758 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#539883973 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#539883973
+P4 58.302 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1150016016 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1150016016
+P4 58.555 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1930384367 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1930384367
+P4 58.808 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#156399789 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#156399789
+P4 59.102 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#850419687 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#850419687
+P4 59.354 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#621223384 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#621223384
+P4 59.608 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#663844958 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#663844958
+P4 59.902 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1515869436 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1515869436
+P4 60.407 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#171137031 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#171137031
+P4 60.978 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#248222613 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#248222613
+P4 61.280 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2078380130 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2078380130
+P4 61.584 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1550027791 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1550027791
+P4 62.182 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#113269699 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#113269699
+P4 62.482 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#95841164 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#95841164
+P4 62.782 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1988266823 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1988266823
+P4 63.384 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#718165460 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#718165460
+P4 63.651 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#478326170 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#478326170
+P4 63.919 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1600751338 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1600751338
+P4 64.219 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#158795198 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#158795198
+P4 64.520 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#92803333 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#92803333
+P4 64.820 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2022065686 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2022065686
+P4 65.121 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#238879064 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#238879064
+P4 65.421 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1162338732 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1162338732
+P4 65.723 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1283504102 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1283504102
+P4 66.024 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#143120594 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#143120594
+P4 66.324 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1647244236 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1647244236
+P4 66.326 ARRIVE (1320.5, 3.0, 1288.5)
+P4 66.624 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#856825253 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#856825253
+P4 74.385 CHECK 1320 -62 1288 loaded=true native=Block{minecraft:dirt} L0=Block{minecraft:air} L2=- gpu=none@-#0
+P4 74.416 DISK 1320 -62 1288 L0_page=false/total=612 L2_page=false/total=44
+P4 74.683 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2046760181 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2046760181
+P4 74.984 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#908870836 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#908870836
+P4 75.250 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1260088983 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1260088983
+P4 75.518 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#282797867 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#282797867
+P4 75.819 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1137349520 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1137349520
+P4 76.120 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1714853412 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1714853412
+P4 76.421 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#438476848 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#438476848
+P4 76.722 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1318529616 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1318529616
+P4 77.022 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#812593006 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#812593006
+P4 77.324 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#569905353 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#569905353
+P4 77.624 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1155464569 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1155464569
+P4 78.225 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1222354848 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1222354848
+P4 78.826 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1100308643 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1100308643
+P4 79.126 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2120363620 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2120363620
+P4 79.728 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#931987789 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#931987789
+P4 80.030 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#920777052 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#920777052
+P4 80.329 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1658995082 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1658995082
+P4 80.930 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#769895182 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#769895182
+P4 81.232 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#991170572 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#991170572
+P4 81.532 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#926320098 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#926320098
+P4 81.833 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#2069846219 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#2069846219
+P4 82.101 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#812405142 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#812405142
+P4 82.368 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1750664394 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1750664394
+P4 82.670 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#268036445 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#268036445
+P4 82.972 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1484374307 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1484374307
+P4 83.271 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1876033900 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1876033900
+P4 83.572 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#646779900 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#646779900
+P4 84.174 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#1114053943 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#1114053943
+P4 84.274 ARRIVE (1048.5, 3.0, 1272.5)
+P4 114.310 CHECK 1320 -62 1288 loaded=false native=Block{minecraft:void_air} L0=Block{minecraft:air} L2=Block{minecraft:air} gpu=none@-#0
+P4 114.377 DISK 1320 -62 1288 L0_page=false/total=612 L2_page=false/total=44
+P4 114.410 SHOT candidate-off-saved-after eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 114.477 cmd gamemode spectator @a
+P4 114.578 SHOT candidate-off-to-end-000 eye=(1048.5, 4.619999885559082, 1272.5) yaw=180.0 pitch=0.0
+P4 114.580 cmd execute in minecraft:the_end run tp @a 1048.5 3 1272.5 180 0
+P4 114.858 STATE x1032 loaded=false L0=- L2=- base=- gpu=none@-#0 x1064 loaded=false L0=- L2=Block{minecraft:air} base=- gpu=none@-#0
+P4 115.594 SHOT candidate-off-to-end-001 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 116.628 SHOT candidate-off-to-end-002 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 116.728 cmd execute as @a at @s if dimension minecraft:the_end run say C_END
+[13:01:25] [Server thread/INFO]: [Not Secure] [CausticaTest] C_END
+[13:01:25] [Render thread/INFO]: [System] [CHAT] [CausticaTest] C_END
+P4 116.763 STATE x1032 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0
+P4 116.829 SHOT candidate-off-end-first eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 141.952 STATE x1032 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:air} gpu=none@-#0
+P4 142.019 DISK 1032 12 1036 L0_page=false/total=0 L2_page=false/total=0
+P4 142.052 SHOT candidate-off-end eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 142.153 SHOT candidate-off-to-overworld-000 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 142.156 cmd execute in minecraft:overworld run tp @a 1048.5 3 1272.5 180 0
+P4 142.423 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=none@2#0 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=none@2#0
+P4 143.155 SHOT candidate-off-to-overworld-001 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 144.158 SHOT candidate-off-to-overworld-002 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 145.159 SHOT candidate-off-to-overworld-003 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 146.161 SHOT candidate-off-to-overworld-004 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 147.163 SHOT candidate-off-to-overworld-005 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 148.133 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#423422672 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#423422672
+P4 148.166 SHOT candidate-off-to-overworld-006 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 149.167 SHOT candidate-off-to-overworld-007 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 150.169 SHOT candidate-off-to-overworld-008 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 151.172 SHOT candidate-off-to-overworld-009 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 152.175 SHOT candidate-off-to-overworld-010 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 153.177 SHOT candidate-off-to-overworld-011 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 154.179 SHOT candidate-off-to-overworld-012 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 155.182 SHOT candidate-off-to-overworld-013 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 156.219 SHOT candidate-off-to-overworld-014 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 157.222 SHOT candidate-off-to-overworld-015 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 158.225 SHOT candidate-off-to-overworld-016 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 159.229 SHOT candidate-off-to-overworld-017 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 160.231 SHOT candidate-off-to-overworld-018 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 161.268 SHOT candidate-off-to-overworld-019 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 162.271 SHOT candidate-off-to-overworld-020 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 163.272 SHOT candidate-off-to-overworld-021 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 164.274 SHOT candidate-off-to-overworld-022 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 165.277 SHOT candidate-off-to-overworld-023 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 166.280 SHOT candidate-off-to-overworld-024 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 167.280 SHOT candidate-off-to-overworld-025 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 168.283 SHOT candidate-off-to-overworld-026 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 169.320 SHOT candidate-off-to-overworld-027 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 170.323 SHOT candidate-off-to-overworld-028 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 171.326 SHOT candidate-off-to-overworld-029 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 172.260 cmd execute as @a at @s if dimension minecraft:overworld run say C_OVERWORLD
+[13:02:20] [Server thread/INFO]: [Not Secure] [CausticaTest] C_OVERWORLD
+[13:02:20] [Render thread/INFO]: [System] [CHAT] [CausticaTest] C_OVERWORLD
+P4 172.327 SHOT candidate-off-to-overworld-030 eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 172.329 STATE x1032 loaded=false L0=Block{minecraft:red_concrete} L2=Block{minecraft:red_concrete} base=Block{minecraft:dirt} gpu=macro@2#423422672 x1064 loaded=false L0=Block{minecraft:air} L2=Block{minecraft:air} base=Block{minecraft:dirt} gpu=macro@2#423422672
+P4 172.427 SHOT candidate-off-returned eye=(1048.5, 4.619999885559082, 1272.5) yaw=-180.0 pitch=0.0
+P4 172.460 EXIT
+[13:02:21] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[13:02:22] [Render thread/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+
+## candidate-island/island
+[13:02:48] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[13:02:52] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[13:02:52] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+[13:03:22] [Render thread/INFO]: [STDOUT]: P2 shot near-water eye=(-27708.5, 67.61999988555908, 36744.5) yaw=-173.07 pitch=39.0 sunAngle=0.0
+[13:03:28] [Render thread/INFO]: [STDOUT]: P2 shot near-water-raised eye=(-27708.5, 67.61999988555908, 36744.5) yaw=-173.07 pitch=4.0 sunAngle=0.0
+[13:04:03] [Render thread/INFO]: [STDOUT]: P2 INSPECT -27504 62 36316 resident=true plan=VoxyLodTile[lod=2, phases=5781168854280, clipX=0, clipZ=0, radius=0]
+[13:04:03] [Render thread/INFO]: [STDOUT]: P2 voxel L1 Block{minecraft:water}[level=0]
+[13:04:03] [Render thread/INFO]: [STDOUT]: P2 voxel L2 Block{minecraft:stone}
+[13:04:03] [Render thread/INFO]: [STDOUT]: P2 shot horizon eye=(-27234.5, 127.61999988555908, 36316.5) yaw=90.0 pitch=13.0 sunAngle=0.0
+[13:04:04] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[13:04:05] [Render thread/INFO]: [me.cx.vy.cl.VoxyInstance]: Instance shutdown
+
+## candidate-no-mods/island
+[13:04:19] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[13:04:24] [Render thread/INFO]: DLSS-RR feature created: 427x240 -> 854x480 (quality 0, preset 0)
+[13:04:24] [Render thread/INFO]: RT composite active (terrain): 854x480, RT output replaces the world target
+[13:04:54] [Render thread/INFO]: [STDOUT]: P2 shot near-water eye=(-27708.5, 67.61999988555908, 36744.5) yaw=-173.07 pitch=39.0 sunAngle=0.0
+[13:05:00] [Render thread/INFO]: [STDOUT]: P2 shot near-water-raised eye=(-27708.5, 67.61999988555908, 36744.5) yaw=-173.07 pitch=4.0 sunAngle=0.0
+[13:05:35] [Render thread/INFO]: [STDOUT]: P2 shot horizon eye=(-27234.5, 127.61999988555908, 36316.5) yaw=90.0 pitch=13.0 sunAngle=0.0
+[13:05:35] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
