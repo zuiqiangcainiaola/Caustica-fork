@@ -30,7 +30,11 @@ final class VoxyMacroFaces {
 
     /** u,v are tile-local block coordinates on the two cyclic tangent axes. */
     long sample(int axis, int sign, int slice, int u, int v, int fallback) {
-        int d = slice * scale + (sign > 0 ? scale - 1 : 0);
+        return sampleAt(axis, sign, slice * scale, scale, u, v, fallback);
+    }
+
+    long sampleAt(int axis, int sign, int start, int depth, int u, int v, int fallback) {
+        int d = start + (sign > 0 ? depth - 1 : 0);
         int x = originX + (axis == 0 ? d : axis == 1 ? v : u);
         int y = originY + (axis == 0 ? u : axis == 1 ? d : v);
         int z = originZ + (axis == 0 ? v : axis == 1 ? u : d);
@@ -41,7 +45,7 @@ final class VoxyMacroFaces {
         int geometryLod = 1 + ((phase + 255) >> 8);
         boolean anyPage = false;
         for (int lod = firstLod; lod <= maxLod; lod++) {
-            long face = column(lod, x, y, z, axis, sign);
+            long face = column(lod, x, y, z, axis, sign, depth);
             if (face == NO_PAGE) continue;
             anyPage = true;
             if (face != -1L) return face;
@@ -49,7 +53,7 @@ final class VoxyMacroFaces {
         }
         // Geometry can itself fall back to a finer page when *only* fine records exist.
         for (int lod = firstLod - 1; !anyPage && lod >= 0; lod--) {
-            long face = column(lod, x, y, z, axis, sign);
+            long face = column(lod, x, y, z, axis, sign, depth);
             if (face == NO_PAGE) continue;
             if (face != -1L) return face;
             break;
@@ -57,8 +61,8 @@ final class VoxyMacroFaces {
         return Integer.toUnsignedLong(fallback);
     }
 
-    private long column(int lod, int x, int y, int z, int axis, int sign) {
-        for (int depth = 0; depth < scale; depth += 1 << lod) {
+    private long column(int lod, int x, int y, int z, int axis, int sign, int width) {
+        for (int depth = 0; depth < width; depth += 1 << lod) {
             int bx = axis == 0 ? x - sign * depth : x;
             int by = axis == 1 ? y - sign * depth : y;
             int bz = axis == 2 ? z - sign * depth : z;
