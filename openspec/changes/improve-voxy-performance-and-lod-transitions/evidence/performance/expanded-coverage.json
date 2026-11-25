@@ -1,0 +1,97 @@
+{
+  "observer_xz": [
+    -29120,
+    36416
+  ],
+  "stored_pages": {
+    "0": 15298,
+    "1": 2052,
+    "2": 364,
+    "3": 90,
+    "4": 28
+  },
+  "L0": {
+    "columns": 1271296,
+    "min_xyz": [
+      -29392,
+      34,
+      36128
+    ],
+    "max_xyz": [
+      -26145,
+      187,
+      36863
+    ],
+    "rings": [
+      {
+        "radius": 768,
+        "occupied_xz_samples": 374784,
+        "highest_sample_xyz": [
+          -29055,
+          104,
+          36271
+        ]
+      },
+      {
+        "radius": 2048,
+        "occupied_xz_samples": 582144,
+        "highest_sample_xyz": [
+          -27880,
+          187,
+          36323
+        ]
+      },
+      {
+        "radius": 4096,
+        "occupied_xz_samples": 314368,
+        "highest_sample_xyz": [
+          -26472,
+          129,
+          36540
+        ]
+      }
+    ]
+  },
+  "L4": {
+    "columns": 4966,
+    "min_xyz": [
+      -29392,
+      48,
+      36128
+    ],
+    "max_xyz": [
+      -26160,
+      176,
+      36848
+    ],
+    "rings": [
+      {
+        "radius": 768,
+        "occupied_xz_samples": 1464,
+        "highest_sample_xyz": [
+          -29072,
+          96,
+          36256
+        ]
+      },
+      {
+        "radius": 2048,
+        "occupied_xz_samples": 2274,
+        "highest_sample_xyz": [
+          -27904,
+          176,
+          36320
+        ]
+      },
+      {
+        "radius": 4096,
+        "occupied_xz_samples": 1228,
+        "highest_sample_xyz": [
+          -26480,
+          128,
+          36528
+        ]
+      }
+    ]
+  }
+}
