@@ -1,6 +1,6 @@
 # Voxy 本轮验收任务
 
-代码对照为 `d97a729`。A、B、C 的共同规范提交为 `b6302e4`，D 从本地集成分支 `codex/voxy-integration` 的暂停点 `f2a4871` 接手光追回归。正式 OSHACRA 配对各自解压 `build/voxy-integration/OSHACRA-performance-a1.zip`；双塔从空记录的新世界开始。
+代码对照为 `d97a729`。A、B、C 的共同规范提交为 `b6302e4`，D 从集成暂停点 `f2a4871` 接手光追回归，E 从追加规范提交 `c553065` 接手远景表面材质。正式 OSHACRA 配对各自解压 `build/voxy-integration/OSHACRA-performance-a1.zip`；双塔从空记录的新世界开始。
 
 ## A｜大视距性能与加载（codex/voxy-performance）
 
@@ -25,6 +25,10 @@
 
 - [ ] D1 复测近墙遮挡、东岸连续海面、窄岸线两端和交接过程（原 B3）。
 - [ ] D2 复测旧上限内外的近水离屏倒影、低太阳近地投影及交接（原 B4）。
+
+## E｜远景地表材质（codex/voxy-distant-surfaces）
+
+- [ ] E1 检查宏瓦片的已记录实心表面，在树冠、红桥和远楼仍有可辨信息时保留面内材质差异。由 B 在原机位复拍，三档覆盖与性能由 A 复核。
 
 ## 总控｜集成与交付
 
