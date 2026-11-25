@@ -6,6 +6,7 @@ import re
 import shutil
 
 from PIL import Image
+import ridge_reference
 from trial import sha
 
 POINTS = (-28675, -28438, -27896, -27320, -26472)
@@ -39,9 +40,10 @@ def observation(directory):
     with Image.open(image) as bitmap:
         if bitmap.size != (1920, 1080):
             raise ValueError(f"Unexpected observer resolution: {image}")
+        ridge = ridge_reference.describe(bitmap)
     return dict(trial=directory.name, product_sha256=config["sha256"], screenshot_sha256=sha(image),
                 capture_ns=marker, first_work_ns=window[0][0], last_work_ns=window[-1][0],
-                samples=len(window), last_work=window[-1][1])
+                samples=len(window), last_work=window[-1][1], ridge=ridge)
 
 
 def collect(schedule_path, destination):

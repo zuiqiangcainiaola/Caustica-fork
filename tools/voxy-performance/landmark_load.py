@@ -8,6 +8,7 @@ import re
 
 import numpy as np
 from PIL import Image
+import ridge_reference
 
 
 def pixels(image, xy, offset=(0, 0)):
@@ -15,12 +16,21 @@ def pixels(image, xy, offset=(0, 0)):
     return np.asarray(image.crop((x-9, y-9, x+10, y+10)).convert("RGB"), dtype=np.int16)
 
 
+def agreement(patch, ready, absent, mask):
+    if not mask.any():
+        return None, None, False
+    error = np.mean(np.abs(patch[mask] - ready[mask]), axis=1)
+    fraction = np.mean(error < np.mean(np.abs(patch[mask] - absent[mask]), axis=1))
+    median = np.median(error)
+    return fraction, median, bool(fraction >= .75 and median <= 16)
+
+
 def measure(directory, absent48, absent128, output_dir=None):
     output_dir = directory if output_dir is None else output_dir
     plan = json.loads((directory / "trial.json").read_text())
     landmarks = [("roof", -27896, (904, 476), absent48), ("spruce", -27320, (1066, 513), absent48)]
     if plan["radius_chunks"] == 256:
-        landmarks.append(("ridge", -26472, (995, 495), absent128))
+        landmarks.append(("ridge", ridge_reference.SUMMIT[0], ridge_reference.pixel(ridge_reference.CENTRE), absent128))
     raw = (directory / "client.log").read_text(encoding="utf-8", errors="replace")
     work = [(int(stamp), line) for stamp, line in re.findall(r"PERF (\d+) WORK ([^\r\n]+)", raw)]
     work_times = [stamp for stamp, _ in work]
@@ -34,13 +44,19 @@ def measure(directory, absent48, absent128, output_dir=None):
             mask = np.max(np.abs(ready-absent), axis=2) > 25
             if not mask.any():
                 raise ValueError(f"No distinguishing pixels for {name}")
-            references[name] = block_x, xy, ready[mask], absent[mask], mask
+            cell_mask = None
+            if name == "ridge":
+                left, top, right, bottom = ridge_reference.cell_bounds()
+                yy, xx = np.ogrid[xy[1]-9:xy[1]+10, xy[0]-9:xy[0]+10]
+                cell_mask = mask & (xx >= left) & (xx <= right) & (yy >= top) & (yy <= bottom)
+            references[name] = block_x, xy, ready, absent, mask, cell_mask
     results = {}
     with (output_dir / "landmark-samples.csv").open("w", newline="") as output:
         writer = csv.writer(output)
         writer.writerow(["phase", "seconds", "request_ns", "callback_ns", "landmark",
                          "contrast_pixels", "fraction_closer_to_ready", "median_error", "visible",
-                         "resident_state", "built_lod", "work_ns"])
+                         "resident_state", "built_lod", "work_ns", "aperture_match", "summit_cell_contrast_pixels",
+                         "summit_cell_fraction_closer_to_ready", "summit_cell_median_error", "summit_cell_match"])
         for phase, marker in [("cold", "CONTROL"), ("hot", "END")]:
             event = int(re.search(r"PERF (\d+) " + marker + r"\b", raw)[1])
             origin = int(times[np.searchsorted(times, event)])
@@ -57,16 +73,21 @@ def measure(directory, absent48, absent128, output_dir=None):
                     raise ValueError(f"No terrain sample for {path}")
                 work_ns, state = work[i]
                 with Image.open(path) as frame:
-                    for name, (block_x, xy, ready, absent, mask) in references.items():
-                        patch = pixels(frame, xy, (490, 300))[mask]
-                        error = np.mean(np.abs(patch-ready), axis=1)
-                        fraction = np.mean(error < np.mean(np.abs(patch-absent), axis=1))
-                        median = np.median(error)
+                    for name, (block_x, xy, ready, absent, mask, cell_mask) in references.items():
+                        patch = pixels(frame, xy, (490, 300))
+                        fraction, median, aperture_match = agreement(patch, ready, absent, mask)
+                        matched = aperture_match
+                        cell = ()
+                        if cell_mask is not None:
+                            cell_fraction, cell_median, cell_match = agreement(patch, ready, absent, cell_mask)
+                            cell = (int(cell_mask.sum()), cell_fraction, cell_median, cell_match)
+                            matched = matched and cell_match
                         resident = re.search(rf"\bx{block_x}=(\S+)", state)[1]
                         built = re.search(rf"\bbuiltX{block_x}=(\S+)", state)
-                        visible.append(bool(fraction >= .75 and median <= 16 and resident.startswith("tile/")))
-                        writer.writerow([phase, t, request, callback, name, len(ready),
-                                         fraction, median, visible[-1], resident, built[1] if built else "", work_ns])
+                        visible.append(matched and resident.startswith("tile/"))
+                        writer.writerow([phase, t, request, callback, name, int(mask.sum()), fraction,
+                                         median, visible[-1], resident, built[1] if built else "", work_ns,
+                                         aperture_match, *(cell or ("", "", "", ""))])
                 if first is None and any(visible):
                     first = t
                 if confirmed is None:
