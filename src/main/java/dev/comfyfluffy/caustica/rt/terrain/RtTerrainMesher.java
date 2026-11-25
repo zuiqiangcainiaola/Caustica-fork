@@ -178,7 +178,7 @@ final class RtTerrainMesher {
             vertBase += vertSize / 3;
             triAcc += bucketTris[b];
         }
-        return new PackedSection(positions, indices, uvs, material, bucketTris, triBase, lights, false);
+        return new PackedSection(positions, indices, uvs, material, bucketTris, triBase, lights);
     }
 
     private static void tessellate(BlockAndTintGetter region, BlockStateModelSet modelSet,
@@ -239,7 +239,7 @@ final class RtTerrainMesher {
     /** Worker-packed terrain payload; native preparation allocates buffers and bulk-copies these arrays.
      *  {@code lights} = packed section-local RIS light records (possibly empty), CPU-side only. */
     record PackedSection(float[] positions, int[] indices, float[] uvs, float[] material,
-                         int[] bucketTris, int[] triBase, float[] lights, boolean solidMacroTile) {
+                         int[] bucketTris, int[] triBase, float[] lights) {
     }
 
 

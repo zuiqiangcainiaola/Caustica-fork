@@ -1659,7 +1659,7 @@ public final class RtTerrain {
 
         for (PreparedSection ps : prepared) {
             SectionGeom g = new SectionGeom(ps.key(), ps.uvs(), ps.material(),
-                    ps.blas().accel, ps.triBase(), ps.sx(), ps.sy(), ps.sz(), ps.lights(), ps.solidMacroTile());
+                    ps.blas().accel, ps.triBase(), ps.sx(), ps.sy(), ps.sz(), ps.lights());
             if (!desired.contains(ps.key())) {
                 // Left the window while its batched BLAS build was in flight (window sync keeps running
                 // during builds). Never published — retire the fresh, unreferenced geometry.
@@ -1693,12 +1693,8 @@ public final class RtTerrain {
         for (long key : dirtyCoverage) {
             var g = resident.get(key);
             if (g != null) {
-                boolean wasOpaque = g.forceOpaque();
                 g.fineMask = fineCoverage.get(key);
                 table.write(g);
-                if (g.forceOpaque() != wasOpaque) {
-                    table.instanceList.set(g.instanceIndex, table.instanceFor(g, baseX, baseY, baseZ));
-                }
             }
         }
         dirtyCoverage.clear();

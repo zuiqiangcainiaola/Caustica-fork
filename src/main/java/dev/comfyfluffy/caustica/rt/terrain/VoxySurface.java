@@ -84,7 +84,7 @@ final class VoxySurface {
         return new RtTerrainMesher.PackedSection(result.vertices.toFloatArray(), result.indices.toIntArray(),
                 new float[count * 6], result.material.toFloatArray(),
                 anyHit ? new int[]{0, count, 0, 0} : new int[]{count, 0, 0, 0},
-                new int[]{0, anyHit ? 0 : count, count, count}, new float[0], coverageMask && !result.emitsWater);
+                new int[]{0, anyHit ? 0 : count, count, count}, new float[0]);
     }
 
     private void emitPlane(long[] mask, int size, int axis, int slice, int sign) {
