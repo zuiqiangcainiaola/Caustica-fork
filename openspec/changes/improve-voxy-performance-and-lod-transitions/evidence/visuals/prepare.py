@@ -8,10 +8,12 @@ parser.add_argument('--jar',type=Path)
 parser.add_argument('--view',type=int,default=8)
 parser.add_argument('--radius',type=int,default=128)
 parser.add_argument('--original',action='store_true',help='Use the phase-4 coast snapshot for historical diagnostics.')
+parser.add_argument('--without-voxy',action='store_true',help='Omit Voxy and Sodium for the near-ray controls')
+parser.add_argument('--root',type=Path,default=Path('build/voxy-visuals'))
 args=parser.parse_args()
 archive=Path('D:/biancheng/game/Caustica-fork/build')
 base=archive/'voxy-phase4/coast-p3'
-out=Path('build/voxy-visuals').resolve()/args.label
+out=args.root.resolve()/args.label
 out.mkdir(parents=True,exist_ok=True)
 save=out/'saves/island'
 if save.exists():raise SystemExit(f'Use a fresh instance label. A save already exists at {save}')
@@ -24,7 +26,9 @@ else:
    dest=(out/member.filename).resolve()
    if not dest.is_relative_to(save):raise ValueError(member.filename)
    frozen.extract(member,out)
-for sub in ('mods','config'):shutil.copytree(base/sub,out/sub,dirs_exist_ok=True)
+for sub in ('mods','config'):
+ ignore=shutil.ignore_patterns('voxy-*.jar','sodium-*.jar','visualflight.jar') if args.without_voxy and sub=='mods' else None
+ shutil.copytree(base/sub,out/sub,dirs_exist_ok=True,ignore=ignore)
 shutil.copy2(args.jar or archive/'voxy-phase4/phase3-caustica-0.5.jar',out/'mods/caustica-0.5.jar')
 shutil.copy2(archive/'voxy-phase3/probe.jar',out/'mods/probe.jar')
 opts=(base/'options.txt').read_text(encoding='utf8')
