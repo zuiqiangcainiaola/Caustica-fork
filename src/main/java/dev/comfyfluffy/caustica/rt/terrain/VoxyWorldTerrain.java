@@ -153,15 +153,17 @@ final class VoxyWorldTerrain extends VoxyTerrain {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
                 if (!plan.contains(bx + grid / 2, bz + grid / 2)) return 0;
-                int preferred = plan.sampleLod(dx, dz);
-                // Resolve the nearest available stored level. Keep missing pages in the per-job map.
-                for (int n = 0; n <= WorldEngine.MAX_LOD_LAYER; n++) {
-                    int lod = preferred + n <= WorldEngine.MAX_LOD_LAYER ? preferred + n : WorldEngine.MAX_LOD_LAYER - n;
-                    int cell = pages.cell(lod, bx, by, bz);
-                    if (cell == TilePages.ABSENT) continue;
-                    return VoxySurface.isWater(cell) ? pages.waterCell(lod, bx, by, bz, grid, cell) : cell;
-                }
-                return 0;
+                int blend = plan.blend(dx, dz);
+                int fine = 1 + (blend >> 8);
+                int width = 1 << fine;
+                // Subdividing a face for a finer neighbour must not change its sampled material.
+                blend = plan.blend(dx & -width, dz & -width);
+                fine = 1 + (blend >> 8);
+                int a = pages.surface(fine, bx, by, bz, grid);
+                int fraction = blend & 255;
+                if (fraction == 0) return a;
+                int b = pages.surface(fine + 1, bx, by, bz, grid);
+                return VoxyLodTile.blendCells(a, b, fraction, bx >> fine, by >> fine, bz >> fine);
             });
             return new RtTerrainMesher.CpuSection(packed, null);
         } finally {
@@ -186,6 +188,15 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             if (!pages.containsKey(key)) pages.put(key, read(engine, key));
             var page = pages.get(key);
             return page == null ? ABSENT : sample(page, x >> lod, y >> lod, z >> lod);
+        }
+
+        int surface(int preferred, int x, int y, int z, int grid) {
+            for (int n = 0; n <= WorldEngine.MAX_LOD_LAYER; n++) {
+                int lod = preferred + n <= WorldEngine.MAX_LOD_LAYER ? preferred + n : WorldEngine.MAX_LOD_LAYER - n;
+                int cell = cell(lod, x, y, z);
+                if (cell != ABSENT) return VoxySurface.isWater(cell) ? waterCell(lod, x, y, z, grid, cell) : cell;
+            }
+            return 0;
         }
 
         int waterCell(int lod, int x, int y, int z, int grid, int cell) {

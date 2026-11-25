@@ -1,7 +1,7 @@
 package dev.comfyfluffy.caustica.rt.terrain;
 
 /** A stable 64³ block tile. Distances are horizontal and expressed in world blocks. */
-record VoxyLodTile(int lod, int west, int east, int north, int south, int clipX, int clipZ, int radius) {
+record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
     static final long MARKER = Long.MIN_VALUE;
     static long key(int sx, int sy, int sz) {
         return MARKER | RtTerrain.sectionKey(sx & ~3, sy & ~3, sz & ~3);
@@ -17,23 +17,67 @@ record VoxyLodTile(int lod, int west, int east, int north, int south, int clipX,
         int mx = x + 32 - cx, mz = z + 32 - cz;
         long farX = Math.abs(mx) + 32L, farZ = Math.abs(mz) + 32L;
         boolean edge = farX*farX + farZ*farZ > r2;
-        return new VoxyLodTile(level(mx,mz),level(mx-64,mz),level(mx+64,mz),
-                level(mx,mz-64),level(mx,mz+64),edge ? cx : 0, edge ? cz : 0, edge ? radius : 0);
+        // Adjacent tiles use the very same lattice at the seam and on their neighbour planes.
+        long phases = 0;
+        for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+                int phase = phase(mx + 64*i, mz + 64*j);
+                phases |= (long)phase << (5 * (i + 1 + 3 * (j + 1)));
+            }
+        }
+        long d2 = (long)mx * mx + (long)mz * mz;
+        int lod = d2 < 192L*192 ? 1 : d2 < 384L*384 ? 2 : d2 < 768L*768 ? 3 : 4;
+        return new VoxyLodTile(lod,phases,edge ? cx : 0,edge ? cz : 0,edge ? radius : 0);
     }
-    private static int level(int dx, int dz) {
-        long squared = (long) dx * dx + (long) dz * dz;
-        if (squared < 192L*192) return 1;
-        if (squared < 384L*384) return 2;
-        if (squared < 768L*768) return 3;
-        return 4;
+
+    // Eight intermediate distance steps per level bound how often a moving camera dirties a mesh.
+    private static int phase(int dx, int dz) {
+        long d2 = (long)dx*dx + (long)dz*dz;
+        if (d2 <= 160L*160) return 0;
+        if (d2 < 224L*224) return ramp(d2,160,224);
+        if (d2 <= 336L*336) return 8;
+        if (d2 < 432L*432) return 8 + ramp(d2,336,432);
+        if (d2 <= 704L*704) return 16;
+        if (d2 < 832L*832) return 16 + ramp(d2,704,832);
+        return 24;
     }
-    int sampleLod(int x, int z) {
-        if (x < 0) return west;
-        if (x >= 64) return east;
-        if (z < 0) return north;
-        if (z >= 64) return south;
-        return lod;
+
+    private static int ramp(long squared, int start, int end) {
+        return (int)Math.round((Math.sqrt(squared) - start) * 8 / (end - start));
     }
+
+    private int anchor(int index) {
+        return (int)(phases >>> (5 * index)) & 31;
+    }
+
+    // 0, 256, 512, 768 denote pure L1, L2, L3, L4. Interpolate across tile edges as well.
+    int blend(int x, int z) {
+        int u = x + 32, v = z + 32;
+        int corner = (u >> 6) + 3 * (v >> 6);
+        int fx = u & 63, fz = v & 63;
+        int north = (64-fx)*anchor(corner) + fx*anchor(corner+1);
+        int south = (64-fx)*anchor(corner+3) + fx*anchor(corner+4);
+        return ((64-fz)*north + fz*south + 64) >> 7;
+    }
+
+    /** One medium per child cell, shared by primary, shadow and reflected rays. */
+    static int blendCells(int finer, int coarser, int fraction, int x, int y, int z) {
+        if (finer == coarser || fraction == 0) return finer;
+        if (finer == 0 || coarser == 0 || VoxySurface.isWater(finer) != VoxySurface.isWater(coarser)) {
+            // Change one of a parent's eight children at a time. World alignment keeps the choice
+            // deterministic under camera rotation, and identical when crossing in reverse.
+            int child = (x & 1) | ((z & 1) << 1) | ((y & 1) << 2);
+            return fraction >= child * 32 + 16 ? coarser : finer;
+        }
+        int result = 0;
+        for (int shift = 0; shift <= 24; shift += 8) {
+            int a = (finer >>> shift) & 255;
+            int b = (coarser >>> shift) & 255;
+            result |= ((a * (256 - fraction) + b * fraction + 128) >> 8) << shift;
+        }
+        return result;
+    }
+
     boolean contains(int x, int z) {
         return radius == 0 || withinRadius(x, z, clipX, clipZ, radius);
     }
@@ -41,7 +85,10 @@ record VoxyLodTile(int lod, int west, int east, int north, int south, int clipX,
         long dx = (long)x - cx, dz = (long)z - cz;
         return dx * dx + dz * dz <= (long)radius * radius;
     }
+
     int gridLod() {
-        return Math.min(lod, Math.min(Math.min(west,east), Math.min(north,south)));
+        int min = 24;
+        for (int i = 0; i < 9; i++) min = Math.min(min,anchor(i));
+        return 1 + (min >> 3);
     }
 }
