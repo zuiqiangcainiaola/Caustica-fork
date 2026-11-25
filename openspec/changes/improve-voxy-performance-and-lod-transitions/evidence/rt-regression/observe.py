@@ -1,0 +1,71 @@
+"""Read a finished take on CPU. Report published geometry and encode timed frame sequences."""
+import argparse
+import csv
+import itertools
+import json
+import re
+import subprocess
+import sys
+
+from PIL import Image, ImageStat
+
+from prepare import ROOT, VISUALS
+
+
+def representative_shadow(path):
+    with Image.open(path) as image:
+        # Archived 854x480 rectangles, right/bottom exclusive. Scale to the actual framebuffer.
+        w, h = image.size
+        def median(box):
+            x0, y0, x1, y1 = box
+            crop = (round(x0*w/854), round(y0*h/480), round(x1*w/854), round(y1*h/480))
+            return ImageStat.Stat(image.convert("RGB").crop(crop)).median
+        return dict(center=median((385, 205, 465, 275)), right=median((665, 225, 694, 260)))
+
+
+def describe(source):
+    lod = re.search(r"\blod=(\d+)", source)
+    return "L"+lod[1] if lod else source
+
+
+def review(folder, mode, take, encode):
+    light, off = (folder / f"{p}-{mode}" for p in ("light", "off"))
+    for site in ("inner", "outer"):
+        for setting in (("off", "48") if site == "inner" else ("off", "20", "48")):
+            shot = (off if setting == "off" else light) / "screenshots" / f"{site}-sun-{setting}-{take}.png"
+            print(shot.name, representative_shadow(shot))
+    for site in ("coast", "sun", "wall"):
+        for kind in ("pass", "raw"):
+            name = f"{site}-{kind}-{take}"
+            capture = json.loads((light / f"{name}.capture.json").read_text())
+            print(name, capture)
+            with (light / f"{name}.tsv").open() as stream:
+                rows = list(csv.DictReader(stream, delimiter="\t"))
+            targets = [k for k in rows[0] if re.fullmatch(r"-?\d+ -?\d+ -?\d+", k)]
+            for target in targets:
+                for label, group in itertools.groupby(rows, key=lambda r: describe(r[target])):
+                    segment = list(group)
+                    weights = [int(m[1]) for r in segment if (m := re.search(r"\bblend=(\d+)", r[target]))]
+                    first, last = segment[0], segment[-1]
+                    print(f"  {target} {label} frames {first['index']}..{last['index']}, "
+                          f"entry X/Z {first['x']}/{first['z']}, raw={first['raw']}, "
+                          f"blend={str((min(weights), max(weights))) if weights else '-'}")
+            if kind == "pass":
+                timing = json.loads((light / f"{name}-recording.json").read_text())
+                print("  window", light / f"{name}-wallclock.mp4", timing)
+            elif encode:
+                if list(light.glob(f"{name}-part*.mp4")) or list(light.glob(f"{name}-part*.ffconcat")):
+                    raise FileExistsError(f"Already encoded or partially encoded: {name}")
+                subprocess.run([sys.executable, "-B", str(VISUALS / "encode.py"), str(light), name], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version")
+    parser.add_argument("--mode", choices=("rr", "native"), required=True)
+    parser.add_argument("--take", required=True)
+    parser.add_argument("--encode", action="store_true", help="Encode raw PNGs at their actual frame timestamps")
+    args = parser.parse_args()
+    if not re.fullmatch("[0-9a-f]{7,40}", args.version) or not re.fullmatch("[a-zA-Z0-9-]+", args.take):
+        parser.error("Use the prepared revision and recorded take label")
+    review(ROOT / args.version, args.mode, args.take, args.encode)
