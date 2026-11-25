@@ -148,12 +148,15 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         }
     }
 
-    @Override RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile plan, int waterMaterial) {
+    @Override RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile plan, VoxyFaceMaterials materials) {
+        int waterMaterial = materials.waterId();
         var engine = instance.getOrCreate(id, true);
         if (engine == null) return MISSING;
-        try {
+        try (var records = records(engine, materials)) {
             int grid = 1 << plan.gridLod();
             var pages = new TilePages(engine);
+            var solids = new VoxyMacroFaces(sx << 4, sy << 4, sz << 4, grid, WorldEngine.MAX_LOD_LAYER,
+                    plan, records::voxel, records::face);
             var packed = VoxySurface.mesh(64 / grid, grid, true, waterMaterial, (x, y, z) -> {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
@@ -169,7 +172,7 @@ final class VoxyWorldTerrain extends VoxyTerrain {
                 if (fraction == 0) return a;
                 int b = pages.surface(fine + 1, bx, by, bz, grid);
                 return VoxyLodTile.blendCells(a, b, fraction, bx >> fine, by >> fine, bz >> fine);
-            });
+            }, solids);
             return new RtTerrainMesher.CpuSection(packed, null);
         } finally {
             engine.releaseRef();
