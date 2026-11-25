@@ -4,6 +4,39 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VoxyLodTileTest {
+    @Test void adjacentWindowBaysDoNotLoseTheSameSolidChildInLockstep() {
+        int occupied = 0xffdddddd;
+        var thresholds = new java.util.HashSet<Integer>();
+        for (int parentY = 14; parentY < 22; parentY++) {
+            int y = parentY * 2;
+            int threshold = 1;
+            while (VoxyLodTile.blendCells(occupied, 0, threshold, -6914, y, 9079) != 0) threshold++;
+            thresholds.add(threshold);
+            for (int step = 0; step <= 8; step++) {
+                int removed = 0;
+                for (int child = 0; child < 8; child++) {
+                    if (VoxyLodTile.blendCells(occupied, 0, step * 32,
+                            -6914 + (child & 1), y + (child >> 2), 9078 + ((child >> 1) & 1)) == 0) removed++;
+                }
+                assertEquals(step, removed);
+            }
+        }
+        assertTrue(thresholds.size() >= 4);
+    }
+
+    @Test void thePublishedTowerTransitionIncludesTheSkippedWindowShape() {
+        // Actual immutable plans from 19a8166 frames 730 and 731.
+        var before = new VoxyLodTile(3, 10180631151120L, 0, 0, 0);
+        var wanted = new VoxyLodTile(2, 9079975428624L, 0, 0, 0);
+        var intermediate = wanted.nextFrom(before);
+        int x = (-27656 & 63) & ~3, z = (36316 & 63) & ~3;
+        assertEquals(452, before.blend(x, z));
+        assertEquals(373, wanted.blend(x, z));
+        assertTrue(intermediate.blend(x, z) < before.blend(x, z));
+        assertTrue(intermediate.blend(x, z) > wanted.blend(x, z));
+        assertTrue(wanted.nextFrom(intermediate).sameMesh(wanted));
+    }
+
     @Test void movingTheClipCanRetainTheSampledMeshAcrossANominalLevelBoundary() {
         var original = VoxyLodTile.select(320, 0, 0, 0, 2048);
         var moved = original.moveClip(320, 0, -32, 0, 2048);
