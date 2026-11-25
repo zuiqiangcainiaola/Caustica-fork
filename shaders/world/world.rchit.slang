@@ -83,6 +83,14 @@ float rayConeUnitUvLod(uint rayCone, float2 textureSizePx) {
     return clamp(log2(footprint), 0.0, RAY_CONE_MAX_LOD);
 }
 
+// Each macro section starts on an integer block. Project in object space to keep the texture
+// anchored when the camera rebases, including on large merged faces at negative world positions.
+float2 voxyFaceUv(float3 p, float3 normal) {
+    if (normal.x != 0.0) return float2(-p.z * normal.x, -p.y);
+    if (normal.z != 0.0) return float2(p.x * normal.z, -p.y);
+    return float2(p.x, p.z * normal.y);
+}
+
 // LabPBR _n decode (shared): rotate the tangent-space normal into world space via a TBN built from the
 // hit triangle's vertex positions (VK_KHR_ray_tracing_position_fetch) + UVs. `n` must already be
 // oriented toward the viewer (`vdir`). Clamps the result above the horizon so grazing perturbations
@@ -406,7 +414,8 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     uint pid = PrimitiveIndex() + sec.triBase[GeometryIndex()];
     TerrainPrim pr = ConstPtr<TerrainPrim>(sec.primAddr)[pid];
     bool voxyWater = (pr.flags & TERRAIN_PRIM_VOXY_WATER) != 0u;
-    if ((pr.flags & TERRAIN_PRIM_VOXY) != 0u && !voxyWater) {
+    bool voxyTextured = (pr.flags & TERRAIN_PRIM_VOXY_TEXTURED) != 0u;
+    if ((pr.flags & TERRAIN_PRIM_VOXY) != 0u && !voxyWater && !voxyTextured) {
         float3 n = pr.normal.xyz;
         payload.normal = half3(dot(n, WorldRayDirection()) > 0.0 ? -n : n);
         payload.albedo = half3(srgbToLinear(pr.tint.rgb));
@@ -435,7 +444,16 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     float2 uv0 = 0.0, uv1 = 0.0, uv2 = 0.0;
     // Voxy water uses the ordinary water header and biome tint, with no atlas coordinates.
     // A coarse section stores its ownership mask in the UV address lane.
-    if (!voxyWater) {
+    float3 tp0 = HitTriangleVertexPosition(0);
+    float3 tp1 = HitTriangleVertexPosition(1);
+    float3 tp2 = HitTriangleVertexPosition(2);
+    if (voxyTextured) {
+        // Keep the coordinate gradients unwrapped for ray-cone LOD and the material's tangent frame.
+        float2 extent = rcp(materialHeader.albedoUv.zw);
+        uv0 = voxyFaceUv(tp0, n) * extent;
+        uv1 = voxyFaceUv(tp1, n) * extent;
+        uv2 = voxyFaceUv(tp2, n) * extent;
+    } else if (!voxyWater) {
         ConstPtr<float2> uvs = ConstPtr<float2>(sec.uvAddr);
         uv0 = uvs[3u * pid + 0u];
         uv1 = uvs[3u * pid + 1u];
@@ -443,10 +461,14 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     }
     float3 bary = float3(1.0 - attribs.x - attribs.y, attribs.x, attribs.y);
     float2 uv = bary.x * uv0 + bary.y * uv1 + bary.z * uv2;
-    float3 tp0 = HitTriangleVertexPosition(0);
-    float3 tp1 = HitTriangleVertexPosition(1);
-    float3 tp2 = HitTriangleVertexPosition(2);
     float blockLod = rayConeTextureLod(rayCone, texSizePx(blockAlbedoAtlas), tp0, tp1, tp2, uv0, uv1, uv2);
+    if (voxyTextured) {
+        float2 size = texSizePx(blockAlbedoAtlas) / materialHeader.albedoUv.zw;
+        blockLod = min(blockLod, log2(max(1.0, min(size.x, size.y))));
+        float2 inset = min(float2(0.5), 0.5 * exp2(ceil(blockLod)) / size);
+        float2 local = clamp(frac(uv * materialHeader.albedoUv.zw), inset, 1.0 - inset);
+        uv = materialHeader.albedoUv.xy + local / materialHeader.albedoUv.zw;
+    }
 
     // Orient the GEOMETRIC normal toward the viewer FIRST (double-sided geometry), so the normal-map TBN
     // is built in the correct hemisphere. Doing this before the map — rather than flipping the perturbed
@@ -488,7 +510,7 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     float parallaxShadow = 1.0;
     float parallaxCavity = 1.0;
     float3 parallaxNormal = n;
-    if (materialHeader.model == MATERIAL_OPAQUE && pr.normal.w < 1.5) {
+    if (!voxyTextured && materialHeader.model == MATERIAL_OPAQUE && pr.normal.w < 1.5) {
         uv = materialParallaxUv(materialHeader, uv, blockLod, n,
                 tp0, tp1, tp2, uv0, uv1, uv2, vdir,
                 parallaxShadow, parallaxCavity, parallaxNormal);
@@ -497,8 +519,15 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     // Water (tint.w == 1) carries the pure biome water tint (no grey water-texture multiply): raygen
     // shades the surface as a clear dielectric and only needs the tint to derive the per-channel
     // Beer–Lambert absorption. Opaque terrain uses textured albedo.
-    payload.albedo = half3(materialHeader.model == MATERIAL_WATER
-            ? tint : srgbToLinear(blockAlbedoAtlas.SampleLevel(uv, blockLod).rgb) * tint);
+    if (materialHeader.model == MATERIAL_WATER) {
+        payload.albedo = half3(tint);
+    } else {
+        float4 texel = blockAlbedoAtlas.SampleLevel(uv, blockLod);
+        // Coarse solid occupancy includes leaf clusters and panes. Use the recorded sprite's
+        // own mean color behind uncovered texels, keeping their tint and avoiding black cutout holes.
+        float3 rgb = voxyTextured ? lerp(materialHeader.average.rgb, texel.rgb, texel.a) : texel.rgb;
+        payload.albedo = half3(srgbToLinear(rgb) * tint);
+    }
     payload.hitT = RayTCurrent();
     payload.motionPrev = half3(0.0h, 0.0h, 0.0h); // static terrain: camera-only motion vector
     uint material = materialHeader.model == MATERIAL_WATER ? MATERIAL_WATER : MATERIAL_OPAQUE;

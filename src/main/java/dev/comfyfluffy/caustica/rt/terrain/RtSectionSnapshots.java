@@ -3,7 +3,6 @@ package dev.comfyfluffy.caustica.rt.terrain;
 import dev.comfyfluffy.caustica.rt.RtFrameStats;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
@@ -107,7 +106,7 @@ final class RtSectionSnapshots {
      * mesher never queries block entities (they render through {@code RtEntities}), which is what lets
      * the snapshot skip {@code SectionCopy}'s per-copy clone of the whole chunk's block-entity map.
      */
-    static final class Region implements BlockAndTintGetter {
+    static final class Region implements RtRainView {
         private final ClientLevel level;
         private final int minSectionX;
         private final int minSectionY;
@@ -189,46 +188,13 @@ final class RtSectionSnapshots {
             return level.getBiomeFabric(pos);
         }
 
-        boolean rainBiomeAt(BlockPos pos) {
+        @Override public boolean rainBiomeAt(BlockPos pos) {
             return level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel())
                     == Biome.Precipitation.RAIN;
         }
 
-        void rainExposureCorners(BlockPos pos, int[] sky, float[] out) {
-            BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
-            for (int z = 0; z < 3; z++) {
-                for (int x = 0; x < 3; x++) {
-                    sample.set(pos.getX() + x - 1, pos.getY() + 1, pos.getZ() + z - 1);
-                    sky[x + z * 3] = level.canSeeSky(sample) ? 1 : 0;
-                }
-            }
-            RtRainExposure.corners(sky, out);
-        }
-
-        float rainExposureBeyondBlock(BlockPos pos, float localX, float localZ, int[] sky, float[] corners) {
-            int dx = (int) Math.floor(localX);
-            int dz = (int) Math.floor(localZ);
-            BlockPos.MutableBlockPos tile = new BlockPos.MutableBlockPos(
-                    pos.getX() + dx, pos.getY(), pos.getZ() + dz);
-            rainExposureCorners(tile, sky, corners);
-            return RtRainExposure.at(corners, localX - dx, localZ - dz);
-        }
-
-        void rainSideSamples(BlockPos pos, float nx, float nz, int[] sky) {
-            BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
-            if (Math.abs(nx) >= Math.abs(nz)) {
-                int outsideX = pos.getX() + (nx > 0.0f ? 1 : -1);
-                for (int i = 0; i < 3; i++) {
-                    sample.set(outsideX, pos.getY(), pos.getZ() + i - 1);
-                    sky[i] = level.canSeeSky(sample) ? 1 : 0;
-                }
-            } else {
-                int outsideZ = pos.getZ() + (nz > 0.0f ? 1 : -1);
-                for (int i = 0; i < 3; i++) {
-                    sample.set(pos.getX() + i - 1, pos.getY(), outsideZ);
-                    sky[i] = level.canSeeSky(sample) ? 1 : 0;
-                }
-            }
+        @Override public boolean canSeeSky(BlockPos pos) {
+            return level.canSeeSky(pos);
         }
 
         @Override
