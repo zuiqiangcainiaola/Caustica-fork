@@ -11,12 +11,15 @@ import me.cortex.voxy.commonImpl.VoxyInstance;
 import me.cortex.voxy.commonImpl.WorldIdentifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.material.MapColor;
 
@@ -29,6 +32,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.function.Function;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
@@ -46,13 +51,16 @@ final class VoxyWorldTerrain extends VoxyTerrain {
     private int[] palette = {0};
     private final long[] pageData = new long[WorldSection.SECTION_VOLUME];
 
+    private final ClientLevel level;
     private final Registry<Biome> biomes;
+    private final AtomicReferenceArray<Holder<Biome>> recordedBiomes = new AtomicReferenceArray<>(512);
     private final int[] waterTints = new int[512]; // Mapper.getBiomeId is a nine-bit field.
     private Mapper.BiomeEntry[] biomeEntries = {};
 
-    private VoxyWorldTerrain(WorldIdentifier id, VoxyInstance instance, Registry<Biome> biomes) {
+    private VoxyWorldTerrain(WorldIdentifier id, VoxyInstance instance, ClientLevel level) {
         Arrays.fill(waterTints, -1);
-        this.biomes = biomes;
+        this.level = level;
+        this.biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
         this.id = id;
         this.instance = instance;
     }
@@ -85,8 +93,8 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         if (!config.enabled || !config.enableRendering || instance == null || !instance.isRunning()) return null;
         var id = WorldIdentifier.of(level);
         if (id == null) return null;
-        if (previous instanceof VoxyWorldTerrain old && old.instance == instance && old.id.equals(id)) return old;
-        return new VoxyWorldTerrain(id, instance, level.registryAccess().lookupOrThrow(Registries.BIOME));
+        if (previous instanceof VoxyWorldTerrain old && old.level == level && old.instance == instance && old.id.equals(id)) return old;
+        return new VoxyWorldTerrain(id, instance, level);
     }
 
     private record Roots(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {}
@@ -148,7 +156,8 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         }
     }
 
-    @Override RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile plan, int waterMaterial) {
+    @Override RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile plan, VoxyFaceMaterials materials) {
+        int waterMaterial = materials.waterId();
         var engine = instance.getOrCreate(id, true);
         if (engine == null) return MISSING;
         try {
@@ -231,40 +240,35 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         return Math.max(0, Math.round(VoxyConfig.CONFIG.sectionRenderDistance * 32));
     }
 
-    @Override RtTerrainMesher.CpuSection mesh(int sx, int sy, int sz, int waterMaterial) {
+    VoxyRecords records(WorldEngine engine, VoxyFaceMaterials materials) {
+        var mapper = engine.getMapper();
+        return new VoxyRecords(engine, level, biome -> recordedBiome(mapper, biome), materials);
+    }
+
+    @Override RtTerrainMesher.CpuSection mesh(int sx, int sy, int sz, int waterMaterial,
+            Function<BlockAndTintGetter, RtTerrainMesher.CpuSection> modelMesh) {
         var engine = instance.getOrCreate(id, true);
         if (engine == null) return MISSING;
-        int[][] fine;
         int[][] coarse;
-        try {
-            var fineCenter = read(engine, new Tile(0, sx >> 1, sy >> 1, sz >> 1));
+        try (var records = records(engine, null)) {
+            long center = records.voxel(0, sx << 4, sy << 4, sz << 4);
+            if (center != VoxyRecords.ABSENT) {
+                if (!records.captureSection(sx, sy, sz)) return new RtTerrainMesher.CpuSection(null, null);
+                return modelMesh.apply(records);
+            }
             var coarseCenter = read(engine, new Tile(1, sx >> 2, sy >> 2, sz >> 2));
-            if (fineCenter == null && coarseCenter == null) return MISSING;
-            if ((fineCenter == null || fineCenter == AIR) && (coarseCenter == null || coarseCenter == AIR))
-                return new RtTerrainMesher.CpuSection(null, null);
-            fine = neighborhood(engine, 0, sx, sy, sz);
+            if (coarseCenter == null) return MISSING;
+            if (coarseCenter == AIR) return new RtTerrainMesher.CpuSection(null, null);
             coarse = neighborhood(engine, 1, sx, sy, sz);
         } finally {
             engine.releaseRef();
         }
         var packed = VoxySurface.mesh(16, 1, false, waterMaterial, (x,y,z) -> {
             int bx = (sx << 4) + x, by = (sy << 4) + y, bz = (sz << 4) + z;
-            int[] block = fine[slot(bx >> 5, by >> 5, bz >> 5)];
             int[] lod = coarse[slot(bx >> 6, by >> 6, bz >> 6)];
-            // Keep the outermost block layer at recorded block resolution on both sides of each
-            // section boundary. A fine near mesh and its coarse replacement then meet on the same grid.
-            int detailed = sample(block, bx, by, bz);
-            int reduced = sample(lod, bx >> 1, by >> 1, bz >> 1);
-            if (block != null && (lod == null || boundary(bx) || boundary(by) || boundary(bz)
-                    || VoxySurface.isWater(detailed) || VoxySurface.isWater(reduced))) return detailed;
-            return reduced;
+            return sample(lod, bx >> 1, by >> 1, bz >> 1);
         });
         return new RtTerrainMesher.CpuSection(packed, null);
-    }
-
-    private static boolean boundary(int coordinate) {
-        int local = coordinate & 15;
-        return local == 0 || local == 15;
     }
 
     private static int sample(int[] colors, int x, int y, int z) {
@@ -336,14 +340,26 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         return VoxySurface.water(tint, value >>> 24);
     }
 
-    private int waterTint(Mapper mapper, int id) {
+    private Holder<Biome> recordedBiome(Mapper mapper, int id) {
+        var cached = recordedBiomes.get(id);
+        return cached != null ? cached : resolveBiome(mapper, id);
+    }
+
+    private synchronized Holder<Biome> resolveBiome(Mapper mapper, int id) {
         if (id >= biomeEntries.length) biomeEntries = mapper.getBiomeEntries();
         if (id < biomeEntries.length && biomeEntries[id] != null) {
             var key = Identifier.tryParse(biomeEntries[id].biome);
-            var biome = key == null ? null : biomes.getValue(key);
-            if (biome != null) return biome.getWaterColor();
+            var biome = key == null ? null : biomes.get(key).orElse(null);
+            if (biome != null) {
+                recordedBiomes.set(id, biome);
+                return biome;
+            }
         }
-        return 0x3f76e4;
+        return biomes.getOrThrow(Biomes.PLAINS);
+    }
+
+    private int waterTint(Mapper mapper, int id) {
+        return recordedBiome(mapper, id).value().getWaterColor();
     }
 
     private static int color(Mapper mapper, int block) {
