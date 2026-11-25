@@ -5,6 +5,8 @@ import json
 import math
 import re
 import subprocess
+import tempfile
+from pathlib import Path
 
 from prepare import ROOT, suite, validate_client
 
@@ -50,6 +52,8 @@ def run(version, profile, mode, take, first, last):
         raise RuntimeError(f"Pending command from an earlier session: {client}")
     queue = folder / "queue" / profile
     paths = [queue / s for s in json.loads((queue / "order.json").read_text())]
+    if profile == "light":
+        paths.append(Path(__file__).with_name("21-coast-reflection-raw.flight"))
     names = [p.stem.split("-", 1)[1] for p in paths]
     steps = paths[names.index(first) if first else 0:names.index(last)+1 if last else None]
     if not steps:
@@ -71,6 +75,14 @@ def run(version, profile, mode, take, first, last):
                     print(step.name, flush=True)
                     if step.suffix == ".commands":
                         stationary_frames(client, step, profile, proc, log, suffix)
+                    elif step.suffix == ".video":
+                        # GDI can return the previous Vulkan frame for a whole recording.
+                        # Use this pass for unobstructed wall-clock speed. Its paired
+                        # raw replay provides the video frames and their actual timestamps.
+                        with tempfile.TemporaryDirectory() as tmp:
+                            replay = Path(tmp) / (step.stem + ".flight")
+                            replay.write_bytes(step.read_bytes())
+                            suite.execute_step(client, profile, replay, proc, log, suffix)
                     else:
                         suite.execute_step(client, profile, step, proc, log, suffix)
         finally:
