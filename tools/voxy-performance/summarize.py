@@ -28,6 +28,15 @@ def summarize(directory):
         for row in csv.DictReader(f,skipinitialspace=True):
             if row.get("memory.used [MiB]","").isdigit():
                 vram.append(int(row["memory.used [MiB]"]))
+    failures = int((~np.isin(data[:,1],[0,1000001003]) &
+                    (data[:,0]>=sequence[0]) & (data[:,0]<=sequence[-1])).sum())
+    restored = []
+    window_log = directory/"window.csv"
+    if window_log.exists():
+        epoch, sync = map(int,re.search(r"CONTROL epochMs=(\d+) syncNs=(\d+)",raw_log).groups())
+        with window_log.open() as f:
+            restored = [int(r["unix_ns"]) for r in csv.DictReader(f)]
+        restored = [v for v in restored if sequence[0] <= v - epoch*1_000_000 + sync <= sequence[-1]]
     result = dict(plan, interval_source="successful real vkQueuePresentKHR return; FG off",
                   frame_intervals=len(intervals),seconds=duration,
                   p95_ms=float(np.percentile(intervals,95,method="inverted_cdf")),
@@ -38,8 +47,8 @@ def summarize(directory):
                   over_50ms_per_minute=float((intervals>50).sum()*60/duration),
                   max_ms=float(intervals.max()),
                   gpu_total_peak_mib_full_process=max(vram) if vram else None,
-                  non_successful_presents_on_route=int((~np.isin(data[:,1],[0,1000001003]) &
-                                                  (data[:,0]>=start) & (data[:,0]<=end)).sum()))
+                  non_successful_presents_on_route=failures, window_restores_on_route=len(restored),
+                  uninterrupted_presentation=(failures==0 and not restored))
     with (directory/"route-intervals.csv").open("w",newline="") as f:
         writer=csv.writer(f)
         writer.writerow(["previous_ns","present_ns","interval_ms"])

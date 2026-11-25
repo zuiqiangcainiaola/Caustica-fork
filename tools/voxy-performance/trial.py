@@ -1,5 +1,6 @@
 """Prepare a fresh game instance or run it during A's exclusive GPU slot."""
 import argparse
+import ctypes
 import gzip
 import hashlib
 import json
@@ -9,7 +10,7 @@ import re
 import shutil
 import struct
 import subprocess
-import sys
+import time
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -116,14 +117,12 @@ def prepare(a, directory):
 
 
 def run(directory):
+    import win32con
+    import win32gui
+    import win32process
     with (directory/"client.log").open("x") as game_log, (directory/"gpu.csv").open("x") as gpu_log, (
             directory/"presentmon.log").open("x") as etw_log:
         client=subprocess.Popen([JDK/"java.exe","@launch.args"],cwd=directory,stdout=game_log,stderr=subprocess.STDOUT)
-        capture=None
-        if json.loads((directory/"trial.json").read_text())["load"]:
-            with (directory/"capture.log").open("x") as capture_log:
-                capture=subprocess.Popen([sys.executable,HERE/"cold_capture.py",str(client.pid),directory],
-                                         stdout=capture_log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
         gpu_cmd=["nvidia-smi.exe","-i","0","--query-gpu=timestamp,memory.used,utilization.gpu,pstate,power.draw",
                  "--format=csv,nounits","--loop-ms=500"]
         gpu=subprocess.Popen(gpu_cmd,cwd=directory,stdout=gpu_log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -133,8 +132,32 @@ def run(directory):
                 creationflags=subprocess.CREATE_NO_WINDOW)
         print(f"Java PID {client.pid} in {directory}",flush=True)
         try:
-            rc=client.wait()
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)
+            hwnd = None
+            with (directory/"window.csv").open("x") as windows:
+                windows.write("unix_ns,event\n")
+                while client.poll() is None:
+                    if hwnd is None:
+                        found = []
+                        def find_game(window, _):
+                            if (win32process.GetWindowThreadProcessId(window)[1] == client.pid and
+                                    win32gui.GetWindowText(window).startswith("Minecraft")):
+                                found.append(window)
+                        win32gui.EnumWindows(find_game, None)
+                        hwnd = next(iter(found), None)
+                        if hwnd is not None:
+                            win32gui.SetWindowPos(hwnd,win32con.HWND_BOTTOM,0,0,0,0,
+                                win32con.SWP_NOACTIVATE | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+                    elif win32gui.IsWindow(hwnd) and win32gui.IsIconic(hwnd):
+                        windows.write(f"{time.time_ns()},restored\n")
+                        windows.flush()
+                        win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+                        win32gui.SetWindowPos(hwnd,win32con.HWND_BOTTOM,0,0,0,0,
+                            win32con.SWP_NOACTIVATE | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+                    time.sleep(0.25)
+            rc=client.returncode
         finally:
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
             gpu.terminate()
             gpu.wait()
             try: etw.wait(timeout=4)
@@ -142,8 +165,6 @@ def run(directory):
                 etw.terminate()
                 etw.wait()
             print(f"PresentMon exit={etw.returncode}",flush=True)
-            if capture:
-                capture.wait(timeout=10)
         if rc: raise SystemExit(rc)
 
 
