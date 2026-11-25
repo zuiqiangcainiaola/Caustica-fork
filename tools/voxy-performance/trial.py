@@ -105,13 +105,15 @@ def prepare(a, directory):
     original=(TEMPLATE/"launch.args").read_text().replace(TEMPLATE.as_posix(), directory.as_posix())
     original=original.replace('"854"','"1920"').replace('"480"','"1080"')
     jvm=["-javaagent:agent.jar",f"-Dsurvey.laps={a.laps}",f"-Dsurvey.warmup={a.warmup}",
-         f"-Dsurvey.images={str(a.images).lower()}",f"-Dsurvey.load={str(a.load).lower()}"]
+         f"-Dsurvey.images={str(a.images).lower()}",f"-Dsurvey.load={str(a.load).lower()}",
+         f"-Dsurvey.opacity={str(a.opacity).lower()}"]
     if a.profile:
         jvm.append("-XX:StartFlightRecording=settings=profile,filename=flight.jfr,dumponexit=true")
     (directory/"launch.args").write_text("\n".join(jvm)+"\n"+original)
     (directory/"trial.json").write_text(json.dumps({
         "sha256":sha(a.jar),"radius_chunks":a.radius,"warmup_s":a.warmup,"laps":a.laps,
-        "images":a.images,"load":a.load,"jfr":a.profile,"route_s":96,"speed_blocks_s":10,"snapshot":sha(SNAPSHOT)
+        "images":a.images,"load":a.load,"jfr":a.profile,"opacity":a.opacity,
+        "route_s":96,"speed_blocks_s":10,"snapshot":sha(SNAPSHOT)
     },indent=2))
     print(directory)
 
@@ -179,6 +181,7 @@ if __name__=="__main__":
     parser.add_argument("--images",action="store_true")
     parser.add_argument("--load",action="store_true")
     parser.add_argument("--profile",action="store_true")
+    parser.add_argument("--opacity",action="store_true",help="check published instance flags in the diagnostic variant")
     args=parser.parse_args()
     dest=WORK/"trials"/args.name
     if args.action=="build": build()

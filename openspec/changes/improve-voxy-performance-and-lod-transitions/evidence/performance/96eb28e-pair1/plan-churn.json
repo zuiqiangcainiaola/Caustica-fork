@@ -1,0 +1,30 @@
+[
+  {
+    "chunks": 128,
+    "version": "d97a729",
+    "initial_plans": 607,
+    "quantized_centers": 247,
+    "changed_existing_plans": 5317
+  },
+  {
+    "chunks": 128,
+    "version": "96eb28e",
+    "initial_plans": 607,
+    "quantized_centers": 247,
+    "changed_existing_plans": 33888
+  },
+  {
+    "chunks": 256,
+    "version": "d97a729",
+    "initial_plans": 746,
+    "quantized_centers": 247,
+    "changed_existing_plans": 3595
+  },
+  {
+    "chunks": 256,
+    "version": "96eb28e",
+    "initial_plans": 746,
+    "quantized_centers": 247,
+    "changed_existing_plans": 32166
+  }
+]

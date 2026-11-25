@@ -1,0 +1,38 @@
+{
+  "out": {
+    "frames": 3773,
+    "p50_ms": 11.595,
+    "p95_ms": 12.493,
+    "p99_ms": 16.631,
+    "work_samples": 42,
+    "median_waiting": 991.5,
+    "max_waiting": 1441
+  },
+  "turn1": {
+    "frames": 369,
+    "p50_ms": 10.988,
+    "p95_ms": 11.966,
+    "p99_ms": 15.46,
+    "work_samples": 4,
+    "median_waiting": 1312.5,
+    "max_waiting": 2258
+  },
+  "back": {
+    "frames": 4044,
+    "p50_ms": 10.751,
+    "p95_ms": 12.215,
+    "p99_ms": 13.206,
+    "work_samples": 43,
+    "median_waiting": 847,
+    "max_waiting": 2071
+  },
+  "turn2": {
+    "frames": 384,
+    "p50_ms": 10.229,
+    "p95_ms": 11.733,
+    "p99_ms": 16.811,
+    "work_samples": 5,
+    "median_waiting": 10,
+    "max_waiting": 913
+  }
+}
