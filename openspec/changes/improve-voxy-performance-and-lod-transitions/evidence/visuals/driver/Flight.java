@@ -43,7 +43,10 @@ public class Flight implements ClientModInitializer {
             if(geom==null)return "missing";
             if(((long)read(geom,"fineMask")&(1L<<((x&3)+4*(z&3)+16*(y&3))))!=0)return "masked";
         }
-        Object source=sources.getOrDefault(read(geom,"material"),"unknown");
+        return describe(sources.getOrDefault(read(geom,"material"),"unknown"),p);
+    }
+    private static String describe(Object source,int[] p){
+        if(source==null)return "missing";
         if(source instanceof String text)return text;
         var fn=blendMethods.computeIfAbsent(source.getClass(),type->{
             try {var f=type.getDeclaredMethod("blend",int.class,int.class); f.setAccessible(true);return Optional.of(f);}
@@ -69,6 +72,9 @@ public class Flight implements ClientModInitializer {
     private static Object terrain;
     private static boolean raw;
     private static long start;
+    private static long observedTile;
+    private static boolean observeScheduling;
+    private static Set<?> lodRefresh = Set.of();
     public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(mc->{
         if(mc.level==null||mc.player==null)return;
         try {step(mc);} catch(Exception ex){throw new IllegalStateException("visual route",ex);}
@@ -82,6 +88,9 @@ public class Flight implements ClientModInitializer {
             String[] xyz=rows.get(1).split(";");
             points=new int[xyz.length][];
             for(int i=0;i<xyz.length;i++)points[i]=Arrays.stream(xyz[i].split(" ")).mapToInt(Integer::parseInt).toArray();
+            observeScheduling=name.startsWith("tower-traverse");
+            int[] p=points[0];
+            observedTile=Long.MIN_VALUE|key((p[0]>>4)&~3,(p[1]>>4)&~3,(p[2]>>4)&~3);
             var path=new ArrayList<Pose>();
             for(String row:rows.subList(2,rows.size())){
                 if(row.isBlank())continue;
@@ -90,8 +99,13 @@ public class Flight implements ClientModInitializer {
             }
             var rt=Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
             terrain=read(null,rt,"INSTANCE");
+            if(observeScheduling){
+                try { var field=rt.getDeclaredField("lodRefresh"); field.setAccessible(true);lodRefresh=(Set<?>)field.get(terrain); }
+                catch(NoSuchFieldException beforeSeparateQueue){lodRefresh=Set.of();}
+            }
             log=Files.newBufferedWriter(dir.resolve(name+".tsv"),StandardOpenOption.CREATE_NEW);
-            log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+"\n");
+            String scheduling=observeScheduling?"\twanted\tqueued\ttoken\tactive\tin_flight_count\tqueued_count\tcenter_z":"";
+            log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
             poses=path;leg=tick=number=0;start=System.nanoTime();
         }
@@ -114,6 +128,15 @@ public class Flight implements ClientModInitializer {
                 .append('\t').append(leg).append('\t').append(tick).append('\t').append(pos.x).append('\t').append(pos.y).append('\t').append(pos.z)
                 .append('\t').append(cam.yRot()).append('\t').append(cam.xRot()).append('\t').append(raw);
             for(int[] p:points)line.append('\t').append(owner(terrain,p));
+            if(observeScheduling){
+                var plans=(Map<?,?>)read(terrain,"lodTiles");
+                var queued=(Set<?>)read(terrain,"queuedReextract");
+                var flying=(Map<?,?>)read(terrain,"inFlight");
+                line.append('\t').append(describe(plans.get(observedTile),points[0])).append('\t').append(queued.contains(observedTile)||lodRefresh.contains(observedTile))
+                    .append('\t').append(flying.get(observedTile)).append('\t').append(read(terrain,"activeTasks"))
+                    .append('\t').append(flying.size()).append('\t').append(queued.size()+lodRefresh.size())
+                    .append('\t').append(read(terrain,"lodCenterZ"));
+            }
             log.write(line+"\n");
             if(raw)Screenshot.grab(mc.gameDirectory,String.format(Locale.ROOT,"%s-%06d.png",name,number),mc.gameRenderer.mainRenderTarget(),1,m->{});
             number++;

@@ -1,6 +1,8 @@
 param(
     [ValidateSet('priority','terrain','terrain-after-priority','light')][string]$Batch='priority',
     [ValidateSet('native','rr')][string]$Mode='native',
+    [ValidateSet('96eb28e','19a8166')][string]$Candidate='19a8166',
+    [switch]$OnlyCandidate,
     [string]$Take,
     [switch]$PrepareOnly
 )
@@ -8,10 +10,15 @@ $ErrorActionPreference='Stop'
 $archive='D:/biancheng/game/Caustica-fork/build'
 $root="$archive/voxy-visuals-b"
 $queues=(Resolve-Path 'build/voxy-visuals/a1-wallclock-queues').Path
-$versions=@(
-    @{id='d97a729'; jar="$archive/voxy-phase4/phase3-caustica-0.5.jar"; sha='866E0B4DC0DBE3D62E4182BE9E4568779D8514CCDE4DFD69428DE189B618EBBA'},
-    @{id='96eb28e'; jar="$archive/voxy-integration/caustica-96eb28e.jar"; sha='6645D0D652BC9111AD01C6791CC329EFB3D2FC7B89AADEBFDBE1693AB7398A4C'}
-)
+$digests=@{
+    '96eb28e'='6645D0D652BC9111AD01C6791CC329EFB3D2FC7B89AADEBFDBE1693AB7398A4C'
+    '19a8166'='0D94129D92532DF74075080BB7F9D5D23C0225896EF19FCB998595243F8C43E5'
+}
+$versions=@()
+if(!$OnlyCandidate){
+    $versions+=@{id='d97a729'; jar="$archive/voxy-phase4/phase3-caustica-0.5.jar"; sha='866E0B4DC0DBE3D62E4182BE9E4568779D8514CCDE4DFD69428DE189B618EBBA'}
+}
+$versions+=@{id=$Candidate; jar="$archive/voxy-integration/caustica-$Candidate.jar"; sha=$digests[$Candidate]}
 $snapshot='4C486BA996B2B891394F1C9B6F99DD162270ED2A860770BCE01486EC272B76BD'
 if((Get-FileHash -LiteralPath "$archive/voxy-integration/OSHACRA-performance-a1.zip").Hash -ne $snapshot){throw 'Formal snapshot digest changed'}
 $profiles=if($Batch -eq 'light'){@('light','off')}else{@('terrain')}
