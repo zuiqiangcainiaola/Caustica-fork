@@ -28,15 +28,15 @@ def describe(source):
     return "L"+lod[1] if lod else source
 
 
-def review(folder, mode, take, encode):
+def review(folder, mode, take, motion_takes, encode):
     light, off = (folder / f"{p}-{mode}" for p in ("light", "off"))
     for site in ("inner", "outer"):
         for setting in (("off", "48") if site == "inner" else ("off", "20", "48")):
             shot = (off if setting == "off" else light) / "screenshots" / f"{site}-sun-{setting}-{take}.png"
             print(shot.name, representative_shadow(shot))
-    for site in ("coast", "sun", "wall"):
-        for kind in ("pass", "raw"):
-            name = f"{site}-{kind}-{take}"
+    for site in ("coast", "sun", "wall", "coast-reflection"):
+        for kind in (("raw",) if site == "coast-reflection" else ("pass", "raw")):
+            name = f"{site}-{kind}-{motion_takes.get(site, take)}"
             capture = json.loads((light / f"{name}.capture.json").read_text())
             print(name, capture)
             with (light / f"{name}.tsv").open() as stream:
@@ -50,10 +50,7 @@ def review(folder, mode, take, encode):
                     print(f"  {target} {label} frames {first['index']}..{last['index']}, "
                           f"entry X/Z {first['x']}/{first['z']}, raw={first['raw']}, "
                           f"blend={str((min(weights), max(weights))) if weights else '-'}")
-            if kind == "pass":
-                timing = json.loads((light / f"{name}-recording.json").read_text())
-                print("  window", light / f"{name}-wallclock.mp4", timing)
-            elif encode:
+            if kind == "raw" and encode:
                 if list(light.glob(f"{name}-part*.mp4")) or list(light.glob(f"{name}-part*.ffconcat")):
                     raise FileExistsError(f"Already encoded or partially encoded: {name}")
                 subprocess.run([sys.executable, "-B", str(VISUALS / "encode.py"), str(light), name], check=True)
@@ -64,8 +61,12 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("--mode", choices=("rr", "native"), required=True)
     parser.add_argument("--take", required=True)
+    parser.add_argument("--motion-take", action="append", default=[], metavar="SITE=TAKE",
+                        help="Use the separate capture suffix of a resumed motion route")
     parser.add_argument("--encode", action="store_true", help="Encode raw PNGs at their actual frame timestamps")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version) or not re.fullmatch("[a-zA-Z0-9-]+", args.take):
         parser.error("Use the prepared revision and recorded take label")
-    review(ROOT / args.version, args.mode, args.take, args.encode)
+    if not all(re.fullmatch(r"(coast|sun|wall|coast-reflection)=[A-Za-z0-9-]+", pair) for pair in args.motion_take):
+        parser.error("Use SITE=TAKE for each resumed route")
+    review(ROOT / args.version, args.mode, args.take, dict(pair.split("=") for pair in args.motion_take), args.encode)

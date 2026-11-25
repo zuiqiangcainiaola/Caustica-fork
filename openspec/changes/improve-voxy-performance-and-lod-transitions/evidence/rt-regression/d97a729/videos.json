@@ -1,0 +1,186 @@
+{
+  "version": "d97a729",
+  "method": "Demux packet PTS and compare to each raw frame's mono_ns relative to the first raw frame. A duplicate terminal frame preserves the last display interval. At the start, turnaround and return, decode a video frame and compare 64x36 mean absolute RGB error with the original game PNG.",
+  "profiles": {
+    "rr": {
+      "coast": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-rr/coast-raw-base1-part1.mp4",
+        "bytes": 40415665,
+        "original_frames": 1071,
+        "encoded_frames": 1072,
+        "max_pts_error_ms": 0.975,
+        "end_pts_s": 37.776,
+        "decoded_checks": [
+          {
+            "frame": 360,
+            "mean_abs_rgb": 2.21
+          },
+          {
+            "frame": 759,
+            "mean_abs_rgb": 1.81
+          },
+          {
+            "frame": 1429,
+            "mean_abs_rgb": 2.23
+          }
+        ]
+      },
+      "wall": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-rr/wall-raw-base1r2-part1.mp4",
+        "bytes": 12666533,
+        "original_frames": 197,
+        "encoded_frames": 198,
+        "max_pts_error_ms": 0.565,
+        "end_pts_s": 7.489,
+        "decoded_checks": [
+          {
+            "frame": 359,
+            "mean_abs_rgb": 3.26
+          },
+          {
+            "frame": 441,
+            "mean_abs_rgb": 2.29
+          },
+          {
+            "frame": 554,
+            "mean_abs_rgb": 3.32
+          }
+        ]
+      },
+      "sun": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-rr/sun-raw-base1r2-part1.mp4",
+        "bytes": 4848946,
+        "original_frames": 554,
+        "encoded_frames": 555,
+        "max_pts_error_ms": 0.733,
+        "end_pts_s": 18.511,
+        "decoded_checks": [
+          {
+            "frame": 389,
+            "mean_abs_rgb": 1.85
+          },
+          {
+            "frame": 665,
+            "mean_abs_rgb": 1.79
+          },
+          {
+            "frame": 941,
+            "mean_abs_rgb": 1.86
+          }
+        ]
+      },
+      "coast-reflection": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-rr/coast-reflection-raw-direct1-part1.mp4",
+        "bytes": 19749292,
+        "original_frames": 684,
+        "encoded_frames": 685,
+        "max_pts_error_ms": 0.774,
+        "end_pts_s": 18.192,
+        "decoded_checks": [
+          {
+            "frame": 1038,
+            "mean_abs_rgb": 2.04
+          },
+          {
+            "frame": 1362,
+            "mean_abs_rgb": 2
+          },
+          {
+            "frame": 1720,
+            "mean_abs_rgb": 2.11
+          }
+        ]
+      }
+    },
+    "native": {
+      "coast": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/coast-raw-base1-part1.mp4",
+        "bytes": 366191193,
+        "original_frames": 894,
+        "encoded_frames": 895,
+        "max_pts_error_ms": 0.86,
+        "end_pts_s": 37.787,
+        "decoded_checks": [
+          {
+            "frame": 346,
+            "mean_abs_rgb": 2.17
+          },
+          {
+            "frame": 698,
+            "mean_abs_rgb": 1.95
+          },
+          {
+            "frame": 1238,
+            "mean_abs_rgb": 2.19
+          }
+        ]
+      },
+      "wall": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/wall-raw-base1-part1.mp4",
+        "bytes": 163793899,
+        "original_frames": 129,
+        "encoded_frames": 130,
+        "max_pts_error_ms": 0.546,
+        "end_pts_s": 7.519,
+        "decoded_checks": [
+          {
+            "frame": 359,
+            "mean_abs_rgb": 3.09
+          },
+          {
+            "frame": 421,
+            "mean_abs_rgb": 2.31
+          },
+          {
+            "frame": 486,
+            "mean_abs_rgb": 3.17
+          }
+        ]
+      },
+      "sun": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/sun-raw-base1-part1.mp4",
+        "bytes": 352532482,
+        "original_frames": 352,
+        "encoded_frames": 353,
+        "max_pts_error_ms": 0.644,
+        "end_pts_s": 18.549,
+        "decoded_checks": [
+          {
+            "frame": 389,
+            "mean_abs_rgb": 1.71
+          },
+          {
+            "frame": 570,
+            "mean_abs_rgb": 1.71
+          },
+          {
+            "frame": 739,
+            "mean_abs_rgb": 1.69
+          }
+        ]
+      },
+      "coast-reflection": {
+        "movie": "D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/coast-reflection-raw-direct1-part1.mp4",
+        "bytes": 200783040,
+        "original_frames": 519,
+        "encoded_frames": 520,
+        "max_pts_error_ms": 0.716,
+        "end_pts_s": 18.219,
+        "decoded_checks": [
+          {
+            "frame": 453,
+            "mean_abs_rgb": 1.88
+          },
+          {
+            "frame": 703,
+            "mean_abs_rgb": 1.98
+          },
+          {
+            "frame": 970,
+            "mean_abs_rgb": 1.93
+          }
+        ]
+      }
+    }
+  }
+}
