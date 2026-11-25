@@ -1,0 +1,39 @@
+{
+  "samples": 214,
+  "first_route_s": 0.0950502,
+  "last_route_s": 95.6927782,
+  "timing_ms": {
+    "pre_entity_blas": {
+      "median": 0.066112,
+      "p95": 0.276128
+    },
+    "tlas": {
+      "median": 0.208896,
+      "p95": 0.41936
+    },
+    "primary": {
+      "median": 1.1295199999999999,
+      "p95": 1.270944
+    },
+    "indirect": {
+      "median": 4.410416,
+      "p95": 5.074304
+    },
+    "rr_upscale": {
+      "median": 3.205584,
+      "p95": 3.389216
+    },
+    "exposure_display": {
+      "median": 0.124272,
+      "p95": 0.132096
+    },
+    "output_copy": {
+      "median": 0.028672,
+      "p95": 0.033792
+    },
+    "composite": {
+      "median": 9.227471999999999,
+      "p95": 10.000256
+    }
+  }
+}

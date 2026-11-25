@@ -1,0 +1,30 @@
+--- a/shaders/world/lighting.slang
++++ b/shaders/world/lighting.slang
+@@ -129,22 +129,13 @@
+     lightIndex = firstLight + localIndex;
+ }
+
+-public float unpackUnsignedFloat(uint bits, uint mantissaBits) {
+-    uint mantissaMask = (1u << mantissaBits) - 1u;
+-    uint mantissa = bits & mantissaMask;
+-    uint exponent = (bits >> mantissaBits) & 31u;
+-    if (exponent == 0u) {
+-        return float(mantissa) * exp2(float(1 - 15 - int(mantissaBits)));
+-    }
+-    return (1.0 + float(mantissa) / float(1u << mantissaBits))
+-            * exp2(float(int(exponent) - 15));
+-}
+-
++// The light writer clamps R11G11B10 exponents to 30. Each finite component is an
++// unsigned half with fewer mantissa bits; zero-extension preserves subnormals too.
+ public float3 lightRadiance(Light light) {
+     uint packed = light.le;
+-    return float3(unpackUnsignedFloat(packed & 0x7ffu, 6u),
+-            unpackUnsignedFloat((packed >> 11u) & 0x7ffu, 6u),
+-            unpackUnsignedFloat((packed >> 22u) & 0x3ffu, 5u));
++    uint rg = ((packed & 0x7ffu) << 4u) | (((packed >> 11u) & 0x7ffu) << 20u);
++    uint b = (packed >> 22u) << 5u;
++    return float3(unpackHalf2(rg), unpackHalf2(b).x);
+ }
+
+ public int3 lightSectionCoord(Light light) {

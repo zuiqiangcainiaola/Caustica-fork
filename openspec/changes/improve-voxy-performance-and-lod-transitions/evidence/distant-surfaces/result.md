@@ -1,5 +1,7 @@
 # 宏瓦片实心面的离线核对
 
+本页记录材质候选 `617125c`，已集成于 `60d5d78`。后续实心轮廓候选、冻结参照及整瓦片工作量见[轮廓回放](shape.md)。
+
 冻结存档为 `build/voxy-integration/OSHACRA-performance-a1.zip`。旧的 256 区块[观察点原图](../performance/observer-256.png)中，靠近 HUD 的灰绿树冠在远侧变成大片亮绿块。[高楼基线连续帧](../visuals/baseline-switch.png)中，同一立面左侧多排绿白窗格随切换合并。两图均拍摄于本次材质修复之前。
 
 ## 冻结记录

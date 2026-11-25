@@ -1,7 +1,6 @@
 """Generate shared visual replays offline, or play them on an explicitly selected GPU slot."""
 import argparse
 import csv
-from contextlib import nullcontext
 import itertools
 import json
 import re
@@ -11,11 +10,12 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from videorecord import record
 
 HERE = Path(__file__).resolve().parent
 JAVA = Path('C:/Program Files/Java/jdk-25.0.2/bin/java.exe')
 TOWER = '-27656 152 36316'
+TOWER_SURFACE = ('-27658 152 36323','-27642 152 36331','-27630 152 36328',
+                 '-27658 168 36328','-27660 136 36328','-27660 136 36327')
 WATER = '-27413 62 36316'
 BANK = '-27504 62 36316'
 LEVELS = {'0': ('native', 'Voxy'), '192': ('L1','L2'), '384': ('L2','L3'), '768': ('L3','L4')}
@@ -38,12 +38,12 @@ class Queue:
     def flight(self, name, *args, video=False):
         with tempfile.TemporaryDirectory() as temp:
             flags = ['--warm'] if video else []
-            subprocess.run([sys.executable, str(HERE/'route.py'), temp, name, *args, *flags], check=True)
+            subprocess.run([sys.executable, '-B', str(HERE/'route.py'), temp, name, *args, *flags], check=True)
             contents = (Path(temp)/'flight.txt').read_text()
         self.add(name, 'video' if video else 'flight', contents)
 
 
-def make_terrain(q):
+def tower_priority(q):
     q.shot('tower-inner-anchor', ['cmd time set 6000', 'distance 128', 'cmd tp @a -27680.5 122 36685.5 -176.2 -4',
                                   'wait 16', f'inspect {TOWER}', f'owner {TOWER}'])
     diagnostic = (HERE/'tower-traverse.txt').read_text().splitlines()
@@ -51,13 +51,17 @@ def make_terrain(q):
     for i in range(3, len(diagnostic)):
         diagnostic[i] = diagnostic[i].replace(' skip', ' raw')
     q.add('tower-traverse', 'flight', '\n'.join(diagnostic))
+
+
+def make_terrain(q):
+    tower_priority(q)
     q.shot('bridge', ['cmd time set 6000', 'distance 128',
                       'cmd tp @a -27229.5 79 36277.5 111 9', 'wait 22',
                       *[f'owner {x} 64 36248' for x in [-27278, -27388, -27542]]])
     for site in ('tower', 'trees', 'shore'):
         q.flight(f'{site}-warm', site, 'full', '--warm')
         q.flight(f'{site}-full', site, 'full', video=True)
-        for edge, span in [(0, 68), (192, 48), (384, 48), (768, 56)]:
+        for edge, span in [(0, 110), (192, 48), (384, 48), (768, 56)]:
             q.flight(f'{site}-edge-{edge}', site, 'slow', '--edge', str(edge), '--span', str(span),
                      '--raw-span', '16')
     q.flight('tower-micro', 'tower', 'micro', '--edge', '384')
@@ -163,8 +167,8 @@ def take_shot(instance, name, commands, process):
     wait_for(lambda: png_done(shot), process, 150, name)
 
 
-def source_label(row, edge):
-    source = row[list(row)[11]]
+def source_label(row, edge, target):
+    source = row[target]
     lod = re.search(r'\blod=(\d+)', source)
     if edge == '0' and (lod or source == 'voxy-fine'):
         return 'Voxy'
@@ -184,9 +188,10 @@ def place_raw_windows(instance, edge, take, lines):
     turn = max(range(len(rows)),key=lambda i:float(rows[i]['z']))
     near, far = LEVELS[threshold]
     crossings = {}
+    targets = [k for k in rows[0] if re.fullmatch(r'-?\d+ -?\d+ -?\d+',k)]
     for direction, samples, expected in [('out',rows[:turn+1],(near,far)),('in',rows[turn:],(far,near))]:
         for a,b in zip(samples,samples[1:]):
-            if (source_label(a,threshold),source_label(b,threshold)) == expected:
+            if any((source_label(a,threshold,k),source_label(b,threshold,k))==expected for k in targets):
                 crossings.setdefault(direction,[]).append(float(b['z']))
     previous = float(lines[2].split()[3])
     positions = [float(line.split()[3]) for line in lines[2:]]
@@ -209,11 +214,18 @@ def boundary_report(name, captured):
     if not edge or len(captured) < 2:
         return []
     result = []
-    target = list(captured[0])[11]
     turn = min(range(len(captured)), key=lambda i: float(captured[i]['z']))
+    for target in captured[0]:
+        if re.fullmatch(r'-?\d+ -?\d+ -?\d+',target):
+            result.extend(point_report(captured,turn,target,edge[2]))
+    return result
+
+
+def point_report(captured,turn,target,threshold):
+    result = []
     for direction, leg in [('in', captured[:turn+1]), ('out', captured[turn:])]:
-        labels = [source_label(row,edge[2]) for row in leg]
-        near, far = LEVELS[edge[2]]
+        labels = [source_label(row,threshold,target) for row in leg]
+        near, far = LEVELS[threshold]
         chain = [k for k, _ in itertools.groupby(labels)]
         expected = (far, near) if direction == 'in' else (near, far)
         hits = [i for i in range(1,len(leg)) if (labels[i-1],labels[i]) == expected]
@@ -231,33 +243,43 @@ def boundary_report(name, captured):
 
 
 def wallclock_legs(telemetry, poses):
-    """Wall-clock speed between the first and last moving samples of each linear leg."""
-    xyz = [[float(value) for value in row.split()[1:4]] for row in poses]
-    axis = max((0,2), key=lambda i:max(p[i] for p in xyz)-min(p[i] for p in xyz))
+    """Locate each directional leg in the main-camera samples, including multi-turn controls."""
+    xyz = [[float(v) for v in row.split()[1:4]] for row in poses]
+    axis = max((0,2),key=lambda i:max(p[i] for p in xyz)-min(p[i] for p in xyz))
     field = 'xyz'[axis]
-    start = xyz[0][axis]
-    end = max(xyz, key=lambda p:abs(p[axis]-start))[axis]
-    if abs(end-start)<1:
-        return []
-    sign = 1 if end>start else -1
-    distances = [sign*(float(row[field])-start) for row in telemetry]
-    extreme = max(distances)
-    ends = [i for i,d in enumerate(distances) if d>=extreme-.25]
-    before = [i for i in range(ends[0]) if distances[i]<=.25]
-    after = [i for i in range(ends[-1]+1,len(distances)) if distances[i]<=.25]
-    if not before or not after or extreme<abs(end-start)-1:
-        return [{'status':'round trip endpoints not observed'}]
+    runs = []
+    for i in range(1,len(xyz)):
+        delta = xyz[i][axis]-xyz[i-1][axis]
+        if not delta:
+            continue
+        direction = 1 if delta>0 else -1
+        if runs and runs[-1][2]==direction:
+            runs[-1][1]=i
+        else:
+            runs.append([i,i,direction])
     legs = []
-    for a,b in [(before[-1],ends[0]),(ends[-1],after[0])]:
-        seconds=(int(telemetry[b]['mono_ns'])-int(telemetry[a]['mono_ns']))/1e9
-        blocks=abs(distances[b]-distances[a])
-        legs.append({'axis':field,'first_frame':int(telemetry[a]['index']),
-                     'last_frame':int(telemetry[b]['index']),'seconds':round(seconds,3),
-                     'blocks':round(blocks,3),'blocks_per_second':round(blocks/seconds,3)})
+    for first,last,direction in runs:
+        origin = xyz[first-1][axis]
+        length = abs(xyz[last][axis]-origin)
+        samples = [r for r in telemetry if first-1<=int(r['leg'])<=last+2]
+        if length<1 or not samples:
+            continue
+        movement = [direction*(float(r[field])-origin) for r in samples]
+        extreme = max(movement)
+        end = next(i for i,d in enumerate(movement) if d>=extreme-.25)
+        before = [i for i in range(end) if abs(movement[i])<=.25]
+        if not before or extreme<length-1:
+            legs.append({'status':'leg endpoint not observed','from':origin,'to':xyz[last][axis]})
+            continue
+        start = before[-1]
+        seconds = (int(samples[end]['mono_ns'])-int(samples[start]['mono_ns']))/1e9
+        blocks = abs(movement[end]-movement[start])
+        legs.append({'axis':field,'first_frame':int(samples[start]['index']),'last_frame':int(samples[end]['index']),
+                     'seconds':round(seconds,3),'blocks':round(blocks,3),'blocks_per_second':round(blocks/seconds,3)})
     return legs
 
 
-def execute_step(instance, profile, step, process, output, take):
+def execute_step(instance, profile, step, process, output, take, radius):
     contents = step.read_text(encoding='ascii')
     lines = contents.splitlines()
     if step.suffix == '.commands':
@@ -270,6 +292,9 @@ def execute_step(instance, profile, step, process, output, take):
     edge = re.fullmatch(r'(tower|trees|shore)-edge-(0|192|384|768)',route)
     if edge:
         place_raw_windows(instance, edge, take, lines)
+    if step.suffix == '.video':
+        # Also works with the telemetry-only .video files from previous queue generations.
+        lines[2:] = [line.rsplit(' ',1)[0]+' video' for line in lines[2:]]
     contents = '\n'.join(lines)+'\n'
     tsv = instance/f'{name}.tsv'
     if tsv.exists():
@@ -278,22 +303,21 @@ def execute_step(instance, profile, step, process, output, take):
     # The server places the spectator at the first pose before local tick movement starts.
     camera = ' '.join(lines[2].split()[1:6])
     sun = route in ('sun-pass', 'sun-raw')
-    commands = [f'cmd time set {0 if sun else 6000}', f'distance {128 if profile == "terrain" else 48}',
+    commands = [f'cmd time set {0 if sun else 6000}', f'distance {radius}',
                 f'cmd tp @a {camera}', 'wait 3']
     if sun:
         commands += ['cmd fill -28089 81 36241 -28020 81 36303 minecraft:white_concrete', 'wait 3']
     take_shot(instance, name+'-anchor', commands, process)
     ticks = sum(int(line.split()[0]) for line in lines[2:])
-    with record(instance, name, process, png_done) if step.suffix == '.video' else nullcontext():
-        send(instance, 'flight.txt', contents)
-        logged(output, f'FLIGHT DONE {name}', process, ticks/20*4+150)
+    send(instance, 'flight.txt', contents)
+    logged(output, f'FLIGHT DONE {name}', process, ticks/20*4+150)
     with tsv.open() as rows:
         telemetry = list(csv.DictReader(rows, delimiter='\t'))
     if not telemetry:
         raise RuntimeError(f'Empty telemetry in {tsv}')
     frames = [instance/'screenshots'/f"{name}-{int(r['index']):06}.png"
               for r in telemetry if r['raw'] == 'true']
-    if not frames and any(line.endswith(' raw') for line in lines[2:]):
+    if not frames and any(line.endswith((' raw',' video')) for line in lines[2:]):
         raise RuntimeError(f'No captured frames in {tsv}')
     pending = set(frames)
     def all_saved():
@@ -308,16 +332,19 @@ def execute_step(instance, profile, step, process, output, take):
         print(report, end='', flush=True)
     with (instance/f'{name}.capture.json').open('x', encoding='ascii') as completed:
         json.dump({'route': name, 'rendered': len(telemetry), 'png': len(frames),
+                   'continuous_video': step.suffix == '.video',
                    'wallclock_legs': wallclock_legs(telemetry, lines[2:])}, completed)
 
 
-def run_session(directory, spec, first, last, take):
+def run_session(directory, spec, first, last, take, radius=None):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
     instance = Path(location).resolve()
     options = (instance/'options.txt').read_text(encoding='utf8')
     view = 8 if profile == 'terrain' else 3
+    if radius is None:
+        radius = 128 if profile == 'terrain' else 48
     mods = instance/'mods'
     installed = profile != 'off'
     if (not re.search(rf'^renderDistance:{view}$', options, re.M)
@@ -344,7 +371,7 @@ def run_session(directory, spec, first, last, take):
                 logged(reader, 'P2 ready', process, 180)
                 for step in steps[begin:end]:
                     print(f'{instance.name} {step.name}', flush=True)
-                    execute_step(instance, profile, step, process, reader, take)
+                    execute_step(instance, profile, step, process, reader, take, radius)
         finally:
             if process.poll() is None:
                 wait_for(lambda: not (instance/'queue.txt').exists(), process, 30, 'command consumption')
@@ -367,6 +394,7 @@ if __name__ == '__main__':
     run.add_argument('--first', help='Start at this named step, inclusive.')
     run.add_argument('--last', help='End at this named step, inclusive.')
     run.add_argument('--take', help='Suffix for a repeat capture, e.g. r2. Keeps earlier evidence.')
+    run.add_argument('--radius', type=int, help='Voxy distance in chunks during a flight.')
     args = parser.parse_args()
     if args.action == 'make':
         generate(args.directory)
@@ -380,4 +408,4 @@ if __name__ == '__main__':
         if args.take and not re.fullmatch(r'[A-Za-z0-9-]+',args.take):
             parser.error('Use letters, numbers or hyphens in --take')
         for session in args.sessions:
-            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '')
+            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius)

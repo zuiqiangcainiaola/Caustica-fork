@@ -1,6 +1,7 @@
 package survey;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -28,6 +29,9 @@ public class Flight implements ClientModInitializer {
     private long control, start, lastSample, finish;
     private boolean done;
     private QueueWork queues;
+    private Method lightCount;
+    private Map<?,?> builtPlans;
+    private long observerSettledSince;
     private int shot, recordedLaps;
     private volatile boolean imagePending;
     private volatile Exception imageError;
@@ -96,9 +100,20 @@ public class Flight implements ClientModInitializer {
         var resident = (Map<?,?>)field(manager, "resident");
         var plans = (Map<?,?>)field(manager, "lodTiles");
         var line = new StringBuilder("WORK resident=").append(resident.size()).append(" planned=").append(plans.size());
-        if (queues == null) queues = new QueueWork(manager);
+        if (queues == null) {
+            queues = new QueueWork(manager);
+            lightCount = rt.getMethod("lightCount");
+            try {
+                builtPlans = (Map<?,?>)field(manager, "builtLodPlans");
+            } catch (NoSuchFieldException oldScheduler) {
+                builtPlans = null;
+            }
+        }
         queues.appendTo(line);
-        line.append(" active=").append(field(manager, "activeTasks"));
+        line.append(" active=").append(field(manager, "activeTasks"))
+                .append(" publishedLights=").append(lightCount.invoke(manager));
+        double radiusBlocks = VoxyConfig.CONFIG.sectionRenderDistance * 512.0;
+        boolean observerReady = true;
         for (int[] p : POINTS) {
             int sx = p[0] >> 4, sy = p[1] >> 4, sz = p[2] >> 4;
             long key = Long.MIN_VALUE | ((sx & ~3) & 0x3ffffffL)
@@ -107,11 +122,23 @@ public class Flight implements ClientModInitializer {
             boolean tile = g != null && ((long)field(g,"fineMask") &
                     (1L << ((sx&3) + 4*(sz&3) + 16*(sy&3)))) == 0;
             boolean updating = queues.pending(key);
+            int dx = p[0] - X, dz = p[2] - Z;
+            if (dx * dx + dz * dz <= radiusBlocks * radiusBlocks && (!tile || updating)) {
+                observerReady = false;
+            }
             line.append(" x").append(p[0]).append("=").append(tile ? "tile" : "absentOrFine")
                     .append("/").append(plan == null ? "-" : field(plan,"lod"))
                     .append(updating ? "/pending" : "/settled");
+            if (builtPlans != null) {
+                Object built = builtPlans.get(key);
+                line.append(" builtX").append(p[0]).append("=").append(built == null ? "-" : field(built, "lod"));
+            }
         }
         mark(line + " pos=" + mc.player.position());
+        if (images && start == 0) {
+            if (!observerReady) observerSettledSince = 0;
+            else if (observerSettledSince == 0) observerSettledSince = System.nanoTime();
+        }
         if (checkOpacity) opacity(manager, resident);
     }
     private void tick(Minecraft mc) throws Exception {
@@ -143,7 +170,10 @@ public class Flight implements ClientModInitializer {
             sample(mc);
             if (captureLoad) skyline(mc,n,start == 0 ? "cold" : "hot");
         }
-        if (images && (shot == 0 || (start == 0 && n-control > (shot==1 ? 10L : 30L)*1_000_000_000 && shot<3)
+        boolean stableObserver = observerSettledSince != 0 && n-observerSettledSince >= 2_000_000_000L;
+        if (images && (shot == 0 || (start == 0 && shot == 1 && n-control > 10_000_000_000L)
+                || (start == 0 && shot == 2 && n-control > 30_000_000_000L
+                    && (stableObserver || n-control >= warmup*1_000_000_000L))
                 || (finish != 0 && shot==3))) {
             Screenshot.grab(mc.gameDirectory,"observer-" + shot++ + ".png",mc.gameRenderer.mainRenderTarget(),1,m -> {});
             mark("IMAGE " + shot);

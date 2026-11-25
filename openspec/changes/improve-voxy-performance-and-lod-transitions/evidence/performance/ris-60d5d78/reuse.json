@@ -1,0 +1,28 @@
+{
+  "cases": 16384,
+  "candidate_counts": [
+    1,
+    2,
+    4,
+    8,
+    13,
+    32
+  ],
+  "bitwise_different_cases": {
+    "selected_position": 0,
+    "M_W_weight_sum_p_hat": 0,
+    "RNG_states": 0,
+    "final_RGB": 0,
+    "shadow_origin_direction_limit": 0
+  },
+  "selected": 13844,
+  "nonzero_rgb": 10343,
+  "all_rgb_finite": true,
+  "distinct_finite_R_G_B": [
+    1984,
+    1984,
+    992
+  ],
+  "scalar_decode_errors": 0,
+  "output_sha256": "a73fac5880620c8bb7761b4f18f3dd83c4f86b47602567ea5e935c0a9571b11a"
+}

@@ -63,14 +63,17 @@ public class Flight implements ClientModInitializer {
             return source+" blend="+fn.get().invoke(source,dx&-width,dz&-width);
         }catch(ReflectiveOperationException ex){throw new IllegalStateException(ex);}
     }
-    private record Pose(int ticks,double x,double y,double z,float yaw,float pitch,boolean raw){}
+    private enum Capture { SKIP, RAW, VIDEO }
+    private record Pose(int ticks,double x,double y,double z,float yaw,float pitch,Capture capture){}
     private static List<Pose> poses;
     private static int[][] points;
     private static int leg,tick,number;
     private static String name;
     private static BufferedWriter log;
     private static Object terrain;
-    private static boolean raw;
+    private static Capture capture;
+    private static final long VIDEO_SAMPLE_NS = 50_000_000L;
+    private static long nextVideo;
     private static long start;
     private static long observedTile;
     private static boolean observeScheduling;
@@ -95,7 +98,7 @@ public class Flight implements ClientModInitializer {
             for(String row:rows.subList(2,rows.size())){
                 if(row.isBlank())continue;
                 var v=row.split(" ");
-                path.add(new Pose(Integer.parseInt(v[0]),Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),Float.parseFloat(v[4]),Float.parseFloat(v[5]),v[6].equals("raw")));
+                path.add(new Pose(Integer.parseInt(v[0]),Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),Float.parseFloat(v[4]),Float.parseFloat(v[5]),Capture.valueOf(v[6].toUpperCase(Locale.ROOT))));
             }
             var rt=Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
             terrain=read(null,rt,"INSTANCE");
@@ -107,12 +110,19 @@ public class Flight implements ClientModInitializer {
             String scheduling=observeScheduling?"\twanted\tqueued\ttoken\tactive\tin_flight_count\tqueued_count\tcenter_z":"";
             log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
-            poses=path;leg=tick=number=0;start=System.nanoTime();
+            poses=path;leg=tick=number=0;start=System.nanoTime();nextVideo=start;
         }
-        if(leg>=poses.size()){log.close();poses=null;System.out.println("FLIGHT DONE "+name);return;}
+        if(leg>=poses.size()){
+            long end=System.nanoTime();
+            log.close();
+            Files.writeString(mc.gameDirectory.toPath().resolve(name+".end-ns"),end+"\n",StandardOpenOption.CREATE_NEW);
+            poses=null;
+            System.out.println("FLIGHT DONE "+name);
+            return;
+        }
         Pose dest=poses.get(leg),src=poses.get(Math.max(0,leg-1));
         double t=Math.min(1,(++tick)/(double)dest.ticks);
-        raw=dest.raw;
+        capture=dest.capture;
         mc.player.setPos(src.x+(dest.x-src.x)*t,src.y+(dest.y-src.y)*t,src.z+(dest.z-src.z)*t);
         mc.player.setYRot((float)(src.yaw+Math.IEEEremainder(dest.yaw-src.yaw,360)*t));
         mc.player.setXRot((float)(src.pitch+(dest.pitch-src.pitch)*t));
@@ -123,6 +133,11 @@ public class Flight implements ClientModInitializer {
         var mc=Minecraft.getInstance();
         var cam=mc.gameRenderer.mainCamera();
         var pos=cam.position();long now=System.nanoTime();
+        boolean raw=capture==Capture.RAW;
+        if(capture==Capture.VIDEO && (now>=nextVideo || leg==poses.size())){
+            raw=true;
+            nextVideo=start+((now-start)/VIDEO_SAMPLE_NS+1)*VIDEO_SAMPLE_NS;
+        }
         try{
             StringBuilder line=new StringBuilder().append(number).append('\t').append(now).append('\t').append(now-start)
                 .append('\t').append(leg).append('\t').append(tick).append('\t').append(pos.x).append('\t').append(pos.y).append('\t').append(pos.z)

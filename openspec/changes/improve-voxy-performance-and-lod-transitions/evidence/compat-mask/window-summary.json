@@ -1,0 +1,44 @@
+{
+  "observer": {
+    "sample": 0,
+    "stage": "observer",
+    "perf_ns": 20814085840000,
+    "x": -29120.0,
+    "y": 166.0,
+    "z": 36416.0,
+    "section_x": -1820,
+    "section_z": 2276,
+    "requested_fully_in_window": 72,
+    "fully_in_native_radius": 32,
+    "with_surface_witness": 36,
+    "computed_all_plans": 746,
+    "resident": 4405,
+    "planned": 746,
+    "pendingUnique": 0,
+    "publishedLights": 13237
+  },
+  "observer_static_plane_witness_tiles": 72,
+  "observer_l1_pages": 72,
+  "observer_l0_pages": 576,
+  "observer_min_triangles": 8468,
+  "route_samples": 93,
+  "full_window_unique": 132,
+  "matching_plan_counts": 94,
+  "route": {
+    "requested_fully_in_window": {
+      "min": 35,
+      "median": 53,
+      "max": 72
+    },
+    "fully_in_native_radius": {
+      "min": 11,
+      "median": 22,
+      "max": 32
+    },
+    "with_surface_witness": {
+      "min": 7,
+      "median": 23,
+      "max": 36
+    }
+  }
+}

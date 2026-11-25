@@ -1,6 +1,7 @@
 """Write a replay job to an isolated, running Fabric client. Coordinates are player feet."""
 import argparse, math
 from pathlib import Path
+from suite import TOWER_SURFACE
 parser=argparse.ArgumentParser()
 parser.add_argument('instance',type=Path)
 parser.add_argument('name')
@@ -26,8 +27,9 @@ if args.site in sites:
  x={'tower':-27680.5,'trees':-27636.5,'shore':-27490.5}[args.site]
  y={'tower':122,'trees':120,'shore':91}[args.site]
  cx=tx//64*64+32;cz=tz//64*64+32
- center=cz+math.sqrt(max(0,args.edge**2-(cx-x)**2)) if args.edge else tz+132
+ center=cz+math.sqrt(max(0,args.edge**2-(cx-x)**2)) if args.edge else tz+140
  if args.center is not None:center=args.center
+ if args.site=='tower':points.extend(tuple(map(int,p.split())) for p in TOWER_SURFACE)
  if args.site=='shore':points.append((-27413,62,36316))
  if args.kind=='full':
   a,b=tz+35.5,tz+902.5
@@ -45,7 +47,10 @@ if args.site in sites:
    count=args.span*2
    for i in range(1,count+1):
     offset=sign*args.span*(1-2*i/count)
-    aim(5,x,y,center+offset,abs(offset)<=band)
+    z=center+offset
+    observed=args.site=='tower' and args.edge==0 and any(abs(z-v)<=16 for v in (36432,36448,36512,36528))
+    aim(5,x,y,z,abs(offset)<=band or observed)
+   if args.edge==0:aim(160,x,y,center-sign*args.span)
  elif args.kind=='micro':
   aim(280,x,y,center+2,False)
   for off,turn in [(-2,0),(2,0),(-2,0),(2,0),(2,5),(2,-5),(2,0)]:aim(24,x,y,center+off,turn=turn)
