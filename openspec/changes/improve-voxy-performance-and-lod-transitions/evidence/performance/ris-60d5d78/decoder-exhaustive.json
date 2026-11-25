@@ -1,0 +1,17 @@
+[
+  {
+    "channel": "R",
+    "encodings": 1984,
+    "bit_mismatch": 0
+  },
+  {
+    "channel": "G",
+    "encodings": 1984,
+    "bit_mismatch": 0
+  },
+  {
+    "channel": "B",
+    "encodings": 992,
+    "bit_mismatch": 0
+  }
+]
