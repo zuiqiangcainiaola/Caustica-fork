@@ -366,8 +366,8 @@ public final class RtTerrain {
     }
 
     /**
-     * Request a full residency clear, applied on the next {@link #tick} (render thread, where the RT
-     * context is available). Wired to Fabric's {@code InvalidateRenderStateCallback} — vanilla's
+     * Request a full residency clear, applied by the next terrain tick or frame on the render
+     * thread. Wired to Fabric's {@code InvalidateRenderStateCallback} — vanilla's
      * {@link net.minecraft.client.renderer.extract.LevelExtractor#allChanged()}, which fires on a
      * dimension change (via {@code setLevel}), a render-distance change, and F3+A. Thread-safe.
      */
@@ -397,10 +397,7 @@ public final class RtTerrain {
         // render-distance change, and F3+A. Without it, End→Overworld keeps the old dimension's geometry:
         // residency is keyed by raw section coords (no world identity), so the same coords stay resident
         // and are never rebuilt for the new world.
-        if (fullClearRequested) {
-            fullClearRequested = false;
-            clear(ctx, false);
-        }
+        applyRequestedClear(ctx);
 
         int pbx = mc.player.getBlockX();
         int pby = mc.player.getBlockY();
@@ -457,8 +454,18 @@ public final class RtTerrain {
         if (mc.level == null || mc.player == null) {
             return;
         }
+        // A level switch can land between ticks. Never trace the previous level on the first
+        // frame after the switch, when the new level's reconstruction history is initialized.
+        applyRequestedClear(ctx);
         lastFrameStreamNanos = System.nanoTime();
         stream(ctx);
+    }
+
+    private void applyRequestedClear(RtContext ctx) {
+        if (fullClearRequested) {
+            fullClearRequested = false;
+            clear(ctx, false);
+        }
     }
 
     /**
