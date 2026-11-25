@@ -1,10 +1,14 @@
 package survey;
 
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import com.mojang.blaze3d.platform.NativeImage;
 import me.cortex.voxy.client.config.VoxyConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -19,10 +23,13 @@ public class Flight implements ClientModInitializer {
     private final boolean loadStudy = Boolean.getBoolean("survey.load");
     private static final int X = -29120, Y = 166, Z = 36416;
     private static final double R = 40 / Math.PI;
-    private static final int[][] POINTS = {{-27896,184,36328},{-27320,104,36664},{-26472,136,36536}};
+    private static final int[][] POINTS = {{-28675,70,36560},{-28438,66,36440},
+            {-27896,184,36328},{-27320,104,36664},{-26472,136,36536}};
     private long control, start, lastSample, finish;
     private boolean done;
     private int shot;
+    private volatile boolean imagePending;
+    private volatile Exception imageError;
 
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -37,6 +44,25 @@ public class Flight implements ClientModInitializer {
     }
     private static void mark(String s) {
         System.out.println("PERF " + System.nanoTime() + " " + s);
+    }
+    private void skyline(Minecraft mc, long requested, String phase) {
+        if (imagePending) return;
+        imagePending = true;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), frame -> {
+            long received = System.nanoTime();
+            CompletableFuture.runAsync(() -> {
+                try (frame; var crop = new NativeImage(960,380,false)) {
+                    if (frame.getWidth() != 1920 || frame.getHeight() != 1080)
+                        throw new IllegalStateException("Unexpected cold capture size");
+                    frame.copyRect(crop,490,300,0,0,960,380,false,false);
+                    crop.writeToFile(Path.of("skyline",phase+"-"+requested+"-"+received+".png"));
+                } catch (Exception e) {
+                    imageError = e;
+                } finally {
+                    imagePending = false;
+                }
+            });
+        });
     }
     private static Object field(Object o, String name) throws ReflectiveOperationException {
         Field f = o.getClass().getDeclaredField(name);
@@ -73,6 +99,7 @@ public class Flight implements ClientModInitializer {
     }
     private void tick(Minecraft mc) throws Exception {
         if (done || mc.level == null || mc.player == null) return;
+        if (imageError != null) throw imageError;
         long n = System.nanoTime();
         if (control == 0) {
             if (mc.gui.screen() != null || mc.gui.overlay() != null) return;
@@ -80,6 +107,7 @@ public class Flight implements ClientModInitializer {
             if (Math.abs(player.getX()-X) > 1 || Math.abs(player.getY()-Y) > 1 ||
                     Math.abs(player.getZ()-Z) > 1) throw new IllegalStateException("Wrong spawn " + player.position());
             control = n;
+            if (loadStudy) Files.createDirectory(Path.of("skyline"));
             long syncNs = System.nanoTime(), epochMs = System.currentTimeMillis();
             System.out.println("PERF " + n + " CONTROL epochMs=" + epochMs + " syncNs=" + syncNs + " pos=" + player.position() + " view=" + mc.options.getEffectiveRenderDistance()
                     + " voxy=" + VoxyConfig.CONFIG.sectionRenderDistance * 32
@@ -92,9 +120,11 @@ public class Flight implements ClientModInitializer {
                 }
             });
         }
-        if (n - lastSample >= (loadStudy ? 100_000_000L : 1_000_000_000L)) {
+        boolean captureLoad = loadStudy && (start == 0 || finish != 0);
+        if (n - lastSample >= (captureLoad ? 100_000_000L : 1_000_000_000L)) {
             lastSample = n;
             sample(mc);
+            if (captureLoad) skyline(mc,n,start == 0 ? "cold" : "hot");
         }
         if (images && (shot == 0 || (start == 0 && n-control > (shot==1 ? 10L : 30L)*1_000_000_000 && shot<3)
                 || (finish != 0 && shot==3))) {

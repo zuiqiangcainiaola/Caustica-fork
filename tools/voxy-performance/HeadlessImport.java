@@ -51,14 +51,18 @@ public class HeadlessImport {
             instance.updateDedicatedThreads();
             var engine = instance.getOrCreate(id, true);
             try {
-                var importer = new WorldImporter(engine, server.overworld(), instance.getServiceManager(),
+                if (args.length == 3 && args[2].equals("audit-pages")) {
+                    PageAudit.run(engine, instance, id, server.overworld());
+                } else {
+                    var importer = new WorldImporter(engine, server.overworld(), instance.getServiceManager(),
                         instance.savingServiceRateLimiter);
-                var done = new CompletableFuture<Integer>();
-                importer.importRegionDirectoryAsync(regions.toFile());
-                importer.runImport((finished, total) -> {
-                    if (finished % 500 == 0) System.out.println("imported=" + finished + "/" + total);
-                }, done::complete);
-                System.out.println("IMPORT COMPLETE chunks=" + done.join());
+                    var done = new CompletableFuture<Integer>();
+                    importer.importRegionDirectoryAsync(regions.toFile());
+                    importer.runImport((finished, total) -> {
+                        if (finished % 500 == 0) System.out.println("imported=" + finished + "/" + total);
+                    }, done::complete);
+                    System.out.println("IMPORT COMPLETE chunks=" + done.join());
+                }
             } finally {
                 engine.releaseRef();
                 instance.shutdown();

@@ -1,0 +1,14 @@
+{
+  "cold": {
+    "origin_present_ns": 8167947534500,
+    "first_visible_s": 7.8980524,
+    "all_visible_from_s": 8.150865300000001,
+    "two_seconds_confirmed_s": 10.154399100000001
+  },
+  "hot": {
+    "origin_present_ns": 8323641776400,
+    "first_visible_s": 0.0808677,
+    "all_visible_from_s": 0.0808677,
+    "two_seconds_confirmed_s": 2.1652046
+  }
+}
