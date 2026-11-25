@@ -8,7 +8,10 @@ parser.add_argument('site',choices='tower trees shore bridge wall coast sun'.spl
 parser.add_argument('kind',choices='full slow micro still'.split())
 parser.add_argument('--edge',type=int,default=384,choices=(0,192,384,768))
 parser.add_argument('--center',type=float,help='observed crossing in world axis, replaces estimate')
+parser.add_argument('--span',type=int,default=18,help='Half-width in whole blocks of a slow crossing')
+parser.add_argument('--raw-span',type=float,help='Keep every rendered frame within this many blocks of the boundary')
 parser.add_argument('--warm',action='store_true',help='Replay the flight with telemetry only.')
+parser.add_argument('--boundary-only',action='store_true',help='Keep coastal and sun PNGs around the historical crossings.')
 args=parser.parse_args()
 sites={'tower':(-27656,152,36316),'trees':(-27648,107,36348),'shore':(-27504,62,36316)}
 points=[sites.get(args.site,sites['tower'])]
@@ -34,8 +37,15 @@ if args.site in sites:
    count=math.ceil(abs(z1-z0)/12)
    for i in range(1,count+1):aim(round(20*abs(z1-z0)/count/24),x,y,z0+(z1-z0)*i/count)
  elif args.kind=='slow':
-  aim(280,x,y,center+18,False)
-  for z in [center-18,center+18]:aim(180,x,y,z)
+  aim(280,x,y,center+args.span,False)
+  band = args.span if args.raw_span is None else args.raw_span
+  if not 0 < band <= args.span:parser.error('raw-span must be positive and within span')
+  # Fixed one-block waypoints keep camera poses independent of the selected PNG window.
+  for sign in [1,-1]:
+   count=args.span*2
+   for i in range(1,count+1):
+    offset=sign*args.span*(1-2*i/count)
+    aim(5,x,y,center+offset,abs(offset)<=band)
  elif args.kind=='micro':
   aim(280,x,y,center+2,False)
   for off,turn in [(-2,0),(2,0),(-2,0),(2,0),(2,5),(2,-5),(2,0)]:aim(24,x,y,center+off,turn=turn)
@@ -51,14 +61,20 @@ elif args.site=='wall':
 elif args.site=='coast':
  points=[(-27413,62,36316),sites['shore']]
  aim(240,-27400.5,94,36548.5,False)
- for a,b in [(36548.5,36338.5),(36338.5,36548.5)]:
-  for i in range(1,31):aim(9,-27400.5,94,a+(b-a)*i/30)
-  aim(108,-27400.5,94,b)
+ for leg,(a,b) in enumerate([(36548.5,36338.5),(36338.5,36548.5)]):
+  for i in range(1,31):
+   elapsed=378*leg+(i-.5)*9
+   near=any(abs(elapsed-mark)<=24 for mark in (48,246,418,502,604))
+   aim(9,-27400.5,94,a+(b-a)*i/30,raw=near or not args.boundary_only)
+  aim(108,-27400.5,94,b,raw=not args.boundary_only)
 else:
  points=[(-27664,156,36315)]
- # At fixed time 0, a 22-block lateral motion at this altitude crosses L2/L3.
+ # At fixed time 0 the nominal boundary is near X=-28061.
  pose(260,-28042.5,113,36272.5,-90,89,False)
- for x in [-28079.5,-28042.5]:pose(185,x,113,36272.5,-90,89)
+ for a,b in [(-28042.5,-28079.5),(-28079.5,-28042.5)]:
+  for i in range(1,38):
+   x=a+(b-a)*i/37
+   pose(5,x,113,36272.5,-90,89,raw=abs(x+28061)<=10 or not args.boundary_only)
 job=args.instance/'flight.txt'
 if job.exists() or (args.instance/(args.name+'.tsv')).exists():raise SystemExit('existing job/output')
 tmp=job.with_suffix('.tmp')

@@ -22,13 +22,43 @@
 - `baseline-native\tower-traverse.tsv`、`baseline-native\screenshots\tower-traverse-*.png`（199 张）、`baseline-native\tower-traverse-part1.mp4`（离开）、`baseline-native\tower-traverse-part3.mp4`（靠近）是已复现双向替换的证据。`baseline-native\diagnostic.log` 的 P3 OWNER 是另一条独立读取链，显示目标计划。
 - `baseline-rr\screenshots\bridge.png`、`tower-inner.png`、`tower-outer.png` 和 `baseline-rr\bridge.log` 记录固定机位。`baseline-rr\tower384.tsv`、`baseline-rr\screenshots\tower384-*.png`、`baseline-rr\tower384-part1.mp4` 记录本轮 RR 窄幅往返。`history\` 的 11 张原图来自第二至四阶段，仅供机位参照。
 
-## 实机复现
+## 正式快照的连续队列
+
+队列位于 `C:\Users\13099\.codex\worktrees\bd81\Caustica-fork\build\voxy-visuals\a1-wallclock-queues`。三份 `order.json` 指定相同版本间复用的输入。地形 22 项，有 Voxy 的光追 17 项，移除 Voxy 和 Sodium 的静态对照 6 项。
+
+- 地形先站稳在已知 L2 高楼机位，复拍诊断时第 82→83 帧所在的双向路径。帧号以各次实际发布时刻重定位。随后拍红桥三段、建筑/林线/岸线的完整往返、三条路线各自的近景接管及 L1/L2、L2/L3、L3/L4，再做微动、转头和停稳。
+- 旧内反射在 4° 与 39°、时间 6000，投影在时间 0；比较 Voxy 48 和无可选模组。旧外三处角度分别对 20、48 和无可选模组。每对均使用相同机位、时间、接收面和等待。另拍东岸两水点、近墙和低太阳下的遮挡物交接。
+- `.video` 项按所属 Java PID 选择游戏窗口，用 FFmpeg 以墙钟时间戳、30 fps 采集并连续编码 MP4。游戏探针只记相机和已发布网格；途中不调用逐帧截图。开始移动前，窗口首帧须与该机位的游戏主目标截图同为 1920×1080，并通过低分辨率色差核对。并行保存 `*-recording.json`（录制进程起止与路线提交时钟）、`*.tsv` 和 `*.capture.json`（两程实际移动距离、秒数和格/秒）。视频含起步前站稳及录制启停余量。正常速度与首帧画面仍要在 GPU 时段实测核对。
+- 慢速往返保持完整路径和 4 格/秒设定，只在预期边界前后各 16 格留下每一张主目标 PNG。确认过的失败段和微动段保留连续原图；东岸和低太阳另跑边界片段。每项慢速路线按 TSV 标明双向实际发布链、成对 PNG 帧号与 Z 坐标。若实际发布落在窗口外，记录中列出其 Z，以该实测位置重拍。原生与 RR 及不同 JAR 复用相同路线。回程或原始帧不足的场景须保留待验状态。
+
+**正式配对锁定。** `formal.ps1` 固定 a1 快照摘要、`d97a729` 基线和总控的统一候选 `96eb28e88264f9494c83f1422ed3aaa977b3a98a`。候选为 `D:\biancheng\game\Caustica-fork\build\voxy-integration\caustica-96eb28e.jar`，SHA-256 `6645d0d652bc9111ad01c6791cc329efb3d2fc7b89aadebfdbe1693ab7398a4c`。正式实例使用 `D:\biancheng\game\Caustica-fork\build\voxy-visuals-b\a1-{d97a729,96eb28e}-{terrain,light,off}-{native,rr}`，原生优先复拍的两份世界已就位，尚未开档，两个安装包的 SHA-256 与锁定值一致。其余正式实例在各自时段由同一入口从冻结快照准备。队列需重建时从工作树根运行 `python -B "$b/suite.py" make $q`。先前准备的 `c21c1e3` 实例专供阶段诊断。
+
+**运行次序。** 在 B 获得显卡后，从本工作树根运行以下命令。第一条正式执行命令只跑原生模式两版的已知失败段，便于立即核对关键差异并归还显卡。脚本先核对归档和两个安装包摘要，随后逐个启动客户端，等指定 PNG 和 TSV 写完并正常退出，再切下一个版本。
+
+```powershell
+$b = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/visuals'
+$q = 'build/voxy-visuals/a1-wallclock-queues'
+& "$b/formal.ps1" -Batch priority -Mode native
+```
+
+后续获准的时段可分批运行。只准备正式副本可加 `-PrepareOnly`。重拍用 `-Take r2` 生成新文件名；任意单项可用 `suite.py run` 的 `--first`、`--last`。日常飞行录像在路上连续编码，PNG 片段可在释放 GPU 后用 `suite.py encode <实例路径>` 按源时间戳导出。
+
+```powershell
+& "$b/formal.ps1" -Batch terrain-after-priority -Mode native
+& "$b/formal.ps1" -Batch terrain -Mode rr
+& "$b/formal.ps1" -Batch light -Mode native
+& "$b/formal.ps1" -Batch light -Mode rr
+```
+
+离线检查已走读全部 45 项输入。完整飞行的视频任务逐刻禁用 PNG；慢速任务在名义交界及同次完整飞行实际发布交界附近各保留连续帧，两个版本的相机轨迹相同。过往原生数据在此判读器下重现第 82→83、241→242 两处替换，实测移动速度分别为 7.187、7.180 格/秒。原快照 RR 的窄幅数据双向均未发生替换。窗口录制的双输出编码用现有 1080p 静帧做了离线冒烟，真实窗口捕获与正式候选画面仍待 GPU 放行。
+
+## 单机位手动复现与诊断
 
 1. 在本工作树根的 PowerShell 设 `$b='openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/visuals'`。执行 `python "$b/prepare.py" a1-run1 native`，或以 `rr` 准备另一独立实例。用新标签及 `--jar <候选绝对路径>` 准备候选。默认正式快照、原版 8 / Voxy 128、采集关。东岸、墙与光追旧机位加 `--view 3 --radius 48`。旧快照诊断显式加 `--original`。
 2. 独占 GPU 的画面取证窗口中执行 `& "$b/compile-probe.ps1"`、`& "$b/start.ps1" a1-run1 visual1`。正式测帧时全组停止录屏与编译。测试探针只装在本组副本，生产 JAR 可单独启动。等日志报 `P2 ready` 与 RT 已启用，再固定 `cmd time set 6000` 或投影用 `0`。测试探针进入观察者模式并冻结晴天与游戏时间。命令逐行写入实例目录的 `queue.next`，写完后重命名为 `queue.txt`；旧队列消费完再发下一组。`cmd tp @a ...` 定位，`inspect x y z` 查 L0–L4 数据，`owner x y z` 查覆盖，`shot 文件名` 取静帧，`exit` 正常退档。
 3. 固定 FOV 70°、手动 EV 0、1 spp、4 次反弹，关闭景深、帧生成、垂直同步和限帧，平面云、水波关闭，雾效配置延用原实例。原生 1920×1080；RR 日志须显示 960×540 → 1920×1080。通过基线和候选同配置比较重复结构，并检查截图尺寸、近景清晰度和远端轮廓。
-4. `$i='build/voxy-visuals/a1-run1'`。例如 `python "$b/route.py" $i warm-tower tower full --warm` 只走路线和记录驻留。收到 `FLIGHT DONE` 后，查预选目标已经出现，再执行 `python "$b/route.py" $i tower-fast tower full`。依次把 site 换成 `trees`、`shore`。正常完整往返每秒约 24 格（以 TSV 实测为准），慢速交界约 4 格/秒。每个 site 分别执行 `slow --edge 0`、`192`、`384`、`768`，检查每一处双向。如果两端实际网格相同，先在完整路线中找实际交接坐标，再传 `--center <世界 Z>` 重拍。原生和 RR 使用同一套坐标。
-5. 导出 `python "$b/encode.py" $i tower-fast`。驱动在每次 GameRenderer.render 尾部保存无文字叠加的游戏主目标 PNG，同时写单调时间、帧序号、相机位置、朝向和发布来源。来源由 worker 实际使用的 plan 与最终进入 resident 的 material 对象关联，读取已发布的 fineMask。局部候选还记录该观测格的细粗混合权重；缺页回退另用同点 `inspect` 核查。视频按相邻原始渲染帧的实际时间戳编码，原始 PNG 断号则停止。每段连续取证区独立生成 MP4。跳过的预热或停留区间不会拼成快速过场。正式测帧使用 A 的显示提交采样，无本探针。
+4. `$i='build/voxy-visuals/a1-run1'`。例如 `python "$b/route.py" $i warm-tower tower full --warm` 只走路线和记录驻留。收到 `FLIGHT DONE` 后，查预选目标已经出现。正式完整录像用上方队列的 `tower-full.video`。依次把 site 换成 `trees`、`shore`。正常完整往返每秒约 24 格（以 TSV 实测为准），慢速交界约 4 格/秒。每个 site 分别执行 `slow --edge 0`、`192`、`384`、`768`，检查每一处双向。如果两端实际网格相同，先在完整路线中找实际交接坐标，再传 `--center <世界 Z>` 重拍。原生和 RR 使用同一套坐标。
+5. 导出 `python "$b/encode.py" $i tower-traverse`。驱动在每次 GameRenderer.render 尾部保存无文字叠加的游戏主目标 PNG，同时写单调时间、帧序号、相机位置、朝向和发布来源。来源由 worker 实际使用的 plan 与最终进入 resident 的 material 对象关联，读取已发布的 fineMask。局部候选还记录该观测格的细粗混合权重；缺页回退另用同点 `inspect` 核查。视频按相邻原始渲染帧的实际时间戳编码，原始 PNG 断号则停止。每段连续取证区独立生成 MP4。跳过的预热或停留区间不会拼成快速过场。正式测帧使用 A 的显示提交采样，无本探针。
 6. 精确复现本轮窄楼体跳变时，先传送到 `-27680.5 122 36685.5 -176.2 -4`，等 L2 和窗格稳定。将本目录 `tower-traverse.txt` 以临时文件写入实例后原子更名为 `flight.txt`。该回放约定先近再远后再靠近，两端停住。对照同名 TSV、相邻原图和两段 MP4。名称在同一实例内须唯一。
 
 ## 路线与观察点

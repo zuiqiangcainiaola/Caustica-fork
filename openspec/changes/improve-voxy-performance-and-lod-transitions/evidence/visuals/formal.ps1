@@ -1,0 +1,43 @@
+param(
+    [ValidateSet('priority','terrain','terrain-after-priority','light')][string]$Batch='priority',
+    [ValidateSet('native','rr')][string]$Mode='native',
+    [string]$Take,
+    [switch]$PrepareOnly
+)
+$ErrorActionPreference='Stop'
+$archive='D:/biancheng/game/Caustica-fork/build'
+$root="$archive/voxy-visuals-b"
+$queues=(Resolve-Path 'build/voxy-visuals/a1-wallclock-queues').Path
+$versions=@(
+    @{id='d97a729'; jar="$archive/voxy-phase4/phase3-caustica-0.5.jar"; sha='866E0B4DC0DBE3D62E4182BE9E4568779D8514CCDE4DFD69428DE189B618EBBA'},
+    @{id='96eb28e'; jar="$archive/voxy-integration/caustica-96eb28e.jar"; sha='6645D0D652BC9111AD01C6791CC329EFB3D2FC7B89AADEBFDBE1693AB7398A4C'}
+)
+$snapshot='4C486BA996B2B891394F1C9B6F99DD162270ED2A860770BCE01486EC272B76BD'
+if((Get-FileHash -LiteralPath "$archive/voxy-integration/OSHACRA-performance-a1.zip").Hash -ne $snapshot){throw 'Formal snapshot digest changed'}
+$profiles=if($Batch -eq 'light'){@('light','off')}else{@('terrain')}
+$sessions=@()
+foreach($version in $versions){
+    if((Get-FileHash -LiteralPath $version.jar).Hash -ne $version.sha){throw "JAR digest changed for $($version.id)"}
+    foreach($profile in $profiles){
+        $label="a1-$($version.id)-$profile-$Mode"
+        $instance="$root/$label"
+        if(!(Test-Path -LiteralPath $instance)){
+            $configArgs=if($profile -eq 'terrain'){@('--view','8','--radius','128')}else{@('--view','3','--radius','48')}
+            if($profile -eq 'off'){$configArgs += '--without-voxy'}
+            python "$PSScriptRoot/prepare.py" $label $Mode --root $root --jar $version.jar @configArgs
+            if($LASTEXITCODE){exit $LASTEXITCODE}
+        }
+        if((Get-FileHash -LiteralPath "$instance/mods/caustica-0.5.jar").Hash -ne $version.sha){throw "Installed JAR differs: $instance"}
+        $sessions+="$profile=$instance"
+        Write-Output "$($version.id) $profile $Mode $instance"
+    }
+}
+if($PrepareOnly){return}
+$range=switch($Batch){
+    'priority' {@('--first','tower-inner-anchor','--last','tower-traverse')}
+    'terrain-after-priority' {@('--first','bridge')}
+    default {@()}
+}
+if($Take){$range=@($range)+@('--take',$Take)}
+python -B "$PSScriptRoot/suite.py" run $queues @sessions @range
+exit $LASTEXITCODE
