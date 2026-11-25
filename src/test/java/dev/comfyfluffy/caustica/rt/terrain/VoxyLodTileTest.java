@@ -20,10 +20,40 @@ class VoxyLodTileTest {
         var outer = VoxyLodTile.select(384,0,0,0,32768);
         assertEquals(2,inner.lod());
         assertEquals(3,outer.lod());
-        assertEquals(inner.lod(),outer.sampleLod(-1,0));
-        assertEquals(outer.lod(),inner.sampleLod(64,0));
+        for (int x = -8; x <= 8; x += 2) {
+            for (int z = 0; z <= 64; z += 4) {
+                assertEquals(inner.blend(64+x,z), outer.blend(x,z));
+            }
+        }
         assertEquals(2,outer.gridLod());
         assertEquals(4,VoxyLodTile.select(-1024,0,0,0,32768).lod());
+    }
+
+    @Test void theSameFeatureHasIntermediateSamplesAcrossEveryRecordedBoundary() {
+        for (int edge : new int[]{192,384,768}) {
+            int previous = -1, distinct = 0;
+            for (int cameraX = edge - 108; cameraX <= edge + 108; cameraX += 4) {
+                var plan = VoxyLodTile.select(-64,-64,cameraX-32,-32,2048);
+                int blend = plan.blend(32,32);
+                assertTrue(blend >= previous);
+                if (blend != previous) distinct++;
+                previous = blend;
+            }
+            assertTrue(distinct >= 9);
+        }
+    }
+
+    @Test void intermediateMaterialAndShapeUseTheSameWorldAlignedChildOnReturn() {
+        assertEquals(0xff808080,VoxyLodTile.blendCells(0xff000000,0xffffffff,128,0,0,0));
+        int water = VoxySurface.water(0x3f76e4,8);
+        assertEquals(water,VoxyLodTile.blendCells(water,water,128,1,0,1));
+        int changed = 0;
+        for (int x = -2; x < 0; x++) for (int y = -2; y < 0; y++) for (int z = -2; z < 0; z++) {
+            int result = VoxyLodTile.blendCells(water,0xff707070,128,x,y,z);
+            assertTrue(result == water || result == 0xff707070);
+            if (result != water) changed++;
+        }
+        assertEquals(4,changed);
     }
 
     @Test void macroKeysAndCoverageDistinguishAll64FineSectionsBelowZero() {
