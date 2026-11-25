@@ -189,6 +189,11 @@ public final class RtTerrain {
     private VoxyTerrain voxy;
     private boolean reportedVoxyGeometry;
     private final Long2ObjectOpenHashMap<VoxyLodTile> lodTiles = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<VoxyLodTile> builtLodPlans = new Long2ObjectOpenHashMap<>();
+    private final LongOpenHashSet lodRefresh = new LongOpenHashSet();
+    private int blendCenterX, blendCenterZ, lastPlayerX, lastPlayerZ;
+    private long lastLodMovement;
+    private boolean nextSingleSlotForLod = true;
     private final Long2LongOpenHashMap fineCoverage = new Long2LongOpenHashMap();
     private final LongOpenHashSet dirtyCoverage = new LongOpenHashSet();
     private LongSet lastRecorded;
@@ -479,7 +484,7 @@ public final class RtTerrain {
         if (level == null || mc.player == null) {
             return;
         }
-        if (reextract.isEmpty() && missing.isEmpty()
+        if (reextract.isEmpty() && missing.isEmpty() && lodRefresh.isEmpty()
                 && completedBuilds.isEmpty()
                 && !lightGrid.hasCompletions()
                 && !lightHierarchyDirty
@@ -518,6 +523,21 @@ public final class RtTerrain {
         try (RtFrameStats.Scope ignored = RtFrameStats.FRAME.stage("terrain.snapshotDispatch")) {
             DispatchContext dispatch = null;
             int dispatchSlots = Math.min(asyncDispatchPerPass(), Math.max(0, maxInflight() - inFlight.size()));
+            if (dispatchSlots > 0 && !lodRefresh.isEmpty()) {
+                int lodSlots = dispatchSlots;
+                if (!reextract.isEmpty() || !missing.isEmpty()) {
+                    if (dispatchSlots == 1) {
+                        lodSlots = nextSingleSlotForLod ? 1 : 0;
+                        nextSingleSlotForLod = !nextSingleSlotForLod;
+                    } else {
+                        lodSlots = dispatchSlots / 2;
+                    }
+                }
+                if (lodSlots > 0) {
+                    dispatch = dispatchContext(ctx, level);
+                    dispatchSlots -= dispatchLodRefresh(dispatch, lodSlots, mc);
+                }
+            }
             if (dispatchSlots > 0 && !reextract.isEmpty()) {
                 if (dispatch == null) {
                     dispatch = dispatchContext(ctx, level);
@@ -595,17 +615,34 @@ public final class RtTerrain {
 
     private void syncLodTiles(int bx, int bz, int radius, int loY, int hiY) {
         LongSet recorded = voxy.recorded(bx >> 4,bz >> 4,radius,loY,hiY);
-        // Quantize only the horizon updates. Stable interior tiles retain their existing BLAS.
         int cx = bx & ~3, cz = bz & ~3;
-        if (recorded == lastRecorded && cx == lodCenterX && cz == lodCenterZ && radius == lodRadius) return;
+        long now = System.nanoTime();
+        if (bx != lastPlayerX || bz != lastPlayerZ) {
+            lastPlayerX = bx;
+            lastPlayerZ = bz;
+            lastLodMovement = now;
+        }
+        // Keep the exact clip circle. Sample intermediate geometry once per 16 blocks of travel,
+        // then converge to the stationary camera's precise plan even on a short approach.
+        boolean updateBlend = (cx != blendCenterX || cz != blendCenterZ)
+                && (lastRecorded == null || Math.abs(cx - blendCenterX) >= 16
+                || Math.abs(cz - blendCenterZ) >= 16 || now - lastLodMovement >= 500_000_000L);
+        if (!updateBlend && recorded == lastRecorded && cx == lodCenterX && cz == lodCenterZ && radius == lodRadius) return;
+        if (updateBlend) {
+            blendCenterX = cx;
+            blendCenterZ = cz;
+        }
         lastRecorded = recorded;
         lodCenterX = cx;
         lodCenterZ = cz;
         lodRadius = radius;
         for (var it = lodTiles.long2ObjectEntrySet().fastIterator(); it.hasNext();) {
             long key = it.next().getLongKey();
-            if (recorded.contains(key) && tilePlan(key) != null) continue;
+            if (recorded.contains(key) && VoxyLodTile.intersects(sectionX(key) << 4, sectionZ(key) << 4,
+                    cx, cz, radius << 4)) continue;
             it.remove();
+            builtLodPlans.remove(key);
+            lodRefresh.remove(key);
             desired.remove(key);
             clearQueuedWork(key,true);
             invalidateInFlight(key);
@@ -614,20 +651,63 @@ public final class RtTerrain {
             if (old != null) removed.add(old);
         }
         for (long key : recorded) {
-            VoxyLodTile plan = tilePlan(key);
+            var previous = lodTiles.get(key);
+            int x = sectionX(key) << 4, z = sectionZ(key) << 4;
+            VoxyLodTile plan = previous != null && !updateBlend
+                    ? previous.moveClip(x, z, cx, cz, radius << 4)
+                    : VoxyLodTile.select(x, z, cx, cz, radius << 4, blendCenterX, blendCenterZ);
             if (plan == null) continue;
-            var previous = lodTiles.put(key,plan);
+            if (plan == previous) continue;
+            lodTiles.put(key,plan);
             if (previous == null) {
                 desired.add(key);
                 enqueueMissingIfNeeded(key);
-            } else if (!plan.equals(previous)) {
-                handleDirtySection(key,NO_DIRTY_GROUP);
+            } else if (!plan.sameMesh(previous) && !inFlight.containsKey(key)) {
+                updateLodRefresh(key, plan);
             }
         }
     }
 
-    private VoxyLodTile tilePlan(long key) {
-        return VoxyLodTile.select(sectionX(key)<<4,sectionZ(key)<<4,lodCenterX,lodCenterZ,lodRadius<<4);
+    private void updateLodRefresh(long key, VoxyLodTile wanted) {
+        VoxyLodTile built = builtLodPlans.get(key);
+        if (built != null && !wanted.sameMesh(built)) lodRefresh.add(key);
+        else lodRefresh.remove(key);
+    }
+
+    private int dispatchLodRefresh(DispatchContext dispatch, int slots, Minecraft mc) {
+        // Prefer geometry near the view ray. Offscreen casters and reflectors stay eligible.
+        // Keep a separate budget so nearby chunk edits and first-time coverage can also progress.
+        var camera = mc.gameRenderer.mainCamera();
+        var eye = camera.position();
+        double yaw = Math.toRadians(camera.yRot()), pitch = Math.toRadians(camera.xRot());
+        double vx = -Math.sin(yaw)*Math.cos(pitch), vy = -Math.sin(pitch), vz = Math.cos(yaw)*Math.cos(pitch);
+        int limit = Math.min(slots, lodRefresh.size());
+        long[] ranks = new long[limit], keys = new long[limit];
+        int count = 0;
+        for (var it = lodRefresh.iterator(); it.hasNext();) {
+            long key = it.nextLong();
+            double x = (sectionX(key) << 4) + 32 - eye.x;
+            double y = (sectionY(key) << 4) + 32 - eye.y;
+            double z = (sectionZ(key) << 4) + 32 - eye.z;
+            double distance = x*x + y*y + z*z;
+            double along = Math.max(0, x*vx + y*vy + z*vz);
+            long rank = (long)(distance + 32 * Math.max(0, distance - along*along));
+            if (empty.contains(key) || fineCoverage.get(key) == -1L) rank *= 4;
+            if (count < limit) {
+                ranks[count] = rank;
+                keys[count] = key;
+                siftUp(ranks, keys, count++);
+            } else if (rank < ranks[0]) {
+                ranks[0] = rank;
+                keys[0] = key;
+                siftDown(ranks, keys, count, 0);
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            long key = keys[i];
+            dispatchSectionBuild(dispatch, key, sectionX(key), sectionY(key), sectionZ(key));
+        }
+        return count;
     }
 
     private void coverFine(long key, boolean covered) {
@@ -822,6 +902,10 @@ public final class RtTerrain {
     }
 
     private boolean handleDirtySection(long key, long dirtyGroup) {
+        if (key < 0) {
+            lodRefresh.remove(key);
+            builtLodPlans.remove(key);
+        }
         snapshots.invalidate(key); // block data changed — the cached palette snapshot is stale
         boolean wasEmpty = empty.remove(key);
         if (wasEmpty && dirtyGroup != NO_DIRTY_GROUP) {
@@ -1206,6 +1290,7 @@ public final class RtTerrain {
     private void dispatchSectionBuild(DispatchContext dispatch, long key, int sx, int sy, int sz) {
         RtFrameStats.FRAME.count("sectionsSnapshotted", 1);
         VoxyLodTile tile = lodTiles.get(key);
+        if (tile != null) lodRefresh.remove(key);
         VoxyTerrain far = tile != null || usesVoxy(sx, sz) ? voxy : null;
         RtSectionSnapshots.Region region = far == null ? snapshots.createRegion(dispatch.level(), sx, sy, sz) : null;
         long token = ++buildToken;
@@ -1216,6 +1301,7 @@ public final class RtTerrain {
         RtMaterialRegistry.Snapshot materialSnapshot = RtMaterialRegistry.INSTANCE.requireSnapshot();
         SectionTask task = new SectionTask(key, token, sx << 4, sy << 4, sz << 4, dirtyGroup,
                 terrainEpoch, materialSnapshot.epoch(), far != null);
+        task.lodPlan = tile;
         beginActiveTask();
         try {
             RtWorkerPool.INSTANCE.submit(() -> {
@@ -1420,7 +1506,8 @@ public final class RtTerrain {
                     inFlight.remove(task.key);
                     long staleGroup = inFlightDirtyGroup.remove(task.key);
                     if (staleGroup != NO_DIRTY_GROUP) cancelDirtyGroup(staleGroup);
-                    enqueueMissingIfNeeded(task.key);
+                    if (task.lodPlan != null) handleDirtySection(task.key, NO_DIRTY_GROUP);
+                    else enqueueMissingIfNeeded(task.key);
                     RtFrameStats.FRAME.count("terrainMaterialEpochRejects", 1);
                 }
                 destroyCompletedResult(ctx, result);
@@ -1448,6 +1535,10 @@ public final class RtTerrain {
                 if (group != null) completeDirtyGroupMember(group, prepared, removed);
                 remaining--;
                 continue;
+            }
+            if (task.lodPlan != null) {
+                builtLodPlans.put(task.key, task.lodPlan);
+                updateLodRefresh(task.key, lodTiles.get(task.key));
             }
             if (built != null) {
                 try {
@@ -1608,6 +1699,7 @@ public final class RtTerrain {
         final long materialEpoch;
         final boolean voxy;
         boolean missingVoxyData;
+        VoxyLodTile lodPlan;
         SectionTask(long key, long token, int sox, int soy, int soz, long dirtyGroup,
                     long terrainEpoch, long materialEpoch, boolean voxy) {
             this.key = key;
@@ -1845,6 +1937,8 @@ public final class RtTerrain {
         voxy = null;
         lastRecorded = null;
         lodTiles.clear();
+        lodRefresh.clear();
+        builtLodPlans.clear();
         fineCoverage.clear();
         dirtyCoverage.clear();
         reportedVoxyGeometry = false;

@@ -4,6 +4,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VoxyLodTileTest {
+    @Test void movingTheClipCanRetainTheSampledMeshAcrossANominalLevelBoundary() {
+        var original = VoxyLodTile.select(320, 0, 0, 0, 2048);
+        var moved = original.moveClip(320, 0, -32, 0, 2048);
+        assertNotEquals(original.lod(), moved.lod());
+        assertTrue(original.sameMesh(moved));
+        assertEquals(moved, VoxyLodTile.select(320, 0, -32, 0, 2048, 0, 0));
+        assertFalse(moved.sameMesh(VoxyLodTile.select(320, 0, -32, 0, 2048)));
+
+        var edge = VoxyLodTile.select(256, 192, 0, 0, 336);
+        var shifted = edge.moveClip(256, 192, 16, 0, 336);
+        assertFalse(edge.sameMesh(shifted));
+        assertEquals(shifted, VoxyLodTile.select(256, 192, 16, 0, 336, 0, 0));
+    }
+
     @Test void settingControlsTheCircleIncludingItsPartialEdgeTiles() {
         assertNull(VoxyLodTile.select(384,0,0,0,320));
         var edge = VoxyLodTile.select(256,192,0,0,336);

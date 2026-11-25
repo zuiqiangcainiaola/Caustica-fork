@@ -10,24 +10,46 @@ record VoxyLodTile(int lod, long phases, int clipX, int clipZ, int radius) {
         return (sx & 3) | ((sz & 3) << 2) | ((sy & 3) << 4);
     }
     static VoxyLodTile select(int x, int z, int cx, int cz, int radius) {
+        return select(x, z, cx, cz, radius, cx, cz);
+    }
+
+    static boolean intersects(int x, int z, int cx, int cz, int radius) {
         int dx = Math.max(Math.max(x - cx, cx - (x + 64)), 0);
         int dz = Math.max(Math.max(z - cz, cz - (z + 64)), 0);
-        long r2 = (long) radius * radius;
-        if ((long)dx*dx + (long)dz*dz >= r2) return null;
-        int mx = x + 32 - cx, mz = z + 32 - cz;
-        long farX = Math.abs(mx) + 32L, farZ = Math.abs(mz) + 32L;
-        boolean edge = farX*farX + farZ*farZ > r2;
+        return (long)dx*dx + (long)dz*dz < (long)radius*radius;
+    }
+
+    static VoxyLodTile select(int x, int z, int cx, int cz, int radius, int blendX, int blendZ) {
+        if (!intersects(x, z, cx, cz, radius)) return null;
         // Adjacent tiles use the very same lattice at the seam and on their neighbour planes.
         long phases = 0;
         for (int j = -1; j <= 1; j++) {
             for (int i = -1; i <= 1; i++) {
-                int phase = phase(mx + 64*i, mz + 64*j);
+                int phase = phase(x + 32 - blendX + 64*i, z + 32 - blendZ + 64*j);
                 phases |= (long)phase << (5 * (i + 1 + 3 * (j + 1)));
             }
         }
+        return clipped(x, z, cx, cz, radius, phases, null);
+    }
+
+    VoxyLodTile moveClip(int x, int z, int cx, int cz, int radius) {
+        return clipped(x, z, cx, cz, radius, phases, this);
+    }
+
+    private static VoxyLodTile clipped(int x, int z, int cx, int cz, int radius, long phases, VoxyLodTile previous) {
+        int mx = x + 32 - cx, mz = z + 32 - cz;
+        long farX = Math.abs(mx) + 32L, farZ = Math.abs(mz) + 32L;
+        boolean edge = farX*farX + farZ*farZ > (long)radius*radius;
         long d2 = (long)mx * mx + (long)mz * mz;
         int lod = d2 < 192L*192 ? 1 : d2 < 384L*384 ? 2 : d2 < 768L*768 ? 3 : 4;
+        if (!edge && previous != null && previous.radius == 0 && previous.lod == lod) return previous;
         return new VoxyLodTile(lod,phases,edge ? cx : 0,edge ? cz : 0,edge ? radius : 0);
+    }
+
+    boolean sameMesh(VoxyLodTile other) {
+        // The nominal centre LOD is diagnostic. Only the phase field and clip affect meshTile.
+        return other != null && phases == other.phases && clipX == other.clipX
+                && clipZ == other.clipZ && radius == other.radius;
     }
 
     // Eight intermediate distance steps per level bound how often a moving camera dirties a mesh.
