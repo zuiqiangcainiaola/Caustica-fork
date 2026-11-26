@@ -14,7 +14,7 @@ import time
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE.parents[1] / "build/voxy-performance"
+WORK = Path(os.environ.get("CAUSTICA_PERF_WORK", "D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance"))
 HISTORY = Path("D:/biancheng/game/Caustica-fork/build/voxy-phase4")
 TEMPLATE = HISTORY / "coast-p3"
 JDK = Path("C:/Program Files/Java/jdk-25.0.2/bin")
@@ -106,7 +106,9 @@ def prepare(a, directory):
     (directory/"options.txt").write_text(options)
     original=(TEMPLATE/"launch.args").read_text().replace(TEMPLATE.as_posix(), directory.as_posix())
     original=original.replace('"854"','"1920"').replace('"480"','"1080"')
-    jvm=["-javaagent:agent.jar",f"-Dsurvey.laps={a.laps}",f"-Dsurvey.warmup={a.warmup}",
+    temp = directory / "tmp"
+    temp.mkdir(exist_ok=True)
+    jvm=[f'"-Djava.io.tmpdir={temp.as_posix()}"', "-javaagent:agent.jar",f"-Dsurvey.laps={a.laps}",f"-Dsurvey.warmup={a.warmup}",
          f"-Dsurvey.images={str(a.images).lower()}",f"-Dsurvey.load={str(a.load).lower()}",
          f"-Dsurvey.opacity={str(a.opacity).lower()}"]
     if a.profile:
