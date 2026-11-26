@@ -254,7 +254,7 @@ def wallclock_legs(telemetry, poses):
         if not delta:
             continue
         direction = 1 if delta>0 else -1
-        if runs and runs[-1][2]==direction:
+        if runs and runs[-1][1] == i-1 and runs[-1][2] == direction:
             runs[-1][1]=i
         else:
             runs.append([i,i,direction])
@@ -267,7 +267,7 @@ def wallclock_legs(telemetry, poses):
             continue
         movement = [direction*(float(r[field])-origin) for r in samples]
         extreme = max(movement)
-        end = next(i for i,d in enumerate(movement) if d>=extreme-.25)
+        end = next(i for i,d in enumerate(movement) if d >= min(length, extreme)-.25)
         before = [i for i in range(end) if abs(movement[i])<=.25]
         if not before or extreme<length-1:
             legs.append({'status':'leg endpoint not observed','from':origin,'to':xyz[last][axis]})
