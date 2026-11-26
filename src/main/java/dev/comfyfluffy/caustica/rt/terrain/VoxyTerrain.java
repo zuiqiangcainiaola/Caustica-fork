@@ -2,6 +2,9 @@ package dev.comfyfluffy.caustica.rt.terrain;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+
+import java.util.function.Function;
 
 /** Optional entry point. Only the Vulkan startup hook loads the version-specific Voxy adapter. */
 public abstract class VoxyTerrain {
@@ -22,7 +25,8 @@ public abstract class VoxyTerrain {
     }
 
     abstract LongSet recorded(int cx, int cz, int radius, int loY, int hiY);
-    abstract RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile tile, int waterMaterial);
+    abstract RtTerrainMesher.CpuSection meshTile(int sx, int sy, int sz, VoxyLodTile tile, VoxyFaceMaterials materials);
     abstract int radiusChunks();
-    abstract RtTerrainMesher.CpuSection mesh(int sx, int sy, int sz, int waterMaterial);
+    abstract RtTerrainMesher.CpuSection mesh(int sx, int sy, int sz, int waterMaterial,
+            Function<BlockAndTintGetter, RtTerrainMesher.CpuSection> modelMesh);
 }

@@ -1,0 +1,81 @@
+{
+  "observer_xz": [
+    -27760,
+    36438
+  ],
+  "stored_pages": {
+    "0": 6246,
+    "1": 864,
+    "2": 180,
+    "3": 42,
+    "4": 12
+  },
+  "L0": {
+    "columns": 508416,
+    "min_xyz": [
+      -28176,
+      59,
+      36128
+    ],
+    "max_xyz": [
+      -27201,
+      187,
+      36863
+    ],
+    "rings": [
+      {
+        "radius": 768,
+        "occupied_xz_samples": 508416,
+        "highest_sample_xyz": [
+          -27880,
+          187,
+          36323
+        ]
+      },
+      {
+        "radius": 2048,
+        "occupied_xz_samples": 0,
+        "highest_sample_xyz": null
+      },
+      {
+        "radius": 4096,
+        "occupied_xz_samples": 0,
+        "highest_sample_xyz": null
+      }
+    ]
+  },
+  "L4": {
+    "columns": 1986,
+    "min_xyz": [
+      -28176,
+      48,
+      36128
+    ],
+    "max_xyz": [
+      -27216,
+      176,
+      36848
+    ],
+    "rings": [
+      {
+        "radius": 768,
+        "occupied_xz_samples": 1986,
+        "highest_sample_xyz": [
+          -27904,
+          176,
+          36320
+        ]
+      },
+      {
+        "radius": 2048,
+        "occupied_xz_samples": 0,
+        "highest_sample_xyz": null
+      },
+      {
+        "radius": 4096,
+        "occupied_xz_samples": 0,
+        "highest_sample_xyz": null
+      }
+    ]
+  }
+}

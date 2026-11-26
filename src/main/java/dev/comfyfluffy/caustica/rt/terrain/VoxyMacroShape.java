@@ -1,0 +1,123 @@
+package dev.comfyfluffy.caustica.rt.terrain;
+
+import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
+import java.util.function.LongPredicate;
+
+/** Recorded occupancy inside the exposed solid cells of a macro tile. */
+final class VoxyMacroShape {
+    interface Cells { int get(int lod, int x, int y, int z); }
+    private static final byte NO_SOLID = -1, FULL = 1, EXPOSED = 2;
+    private final int ox, oy, oz, scale, pitch;
+    private final VoxyLodTile plan;
+    private final Cells cells;
+    private final VoxyMacroFaces.Voxels voxels;
+    private final LongPredicate isAir;
+    private final Int2ByteOpenHashMap parents = new Int2ByteOpenHashMap();
+    private final long[] stamps = new long[3];
+    final boolean uniformGrid;
+
+    VoxyMacroShape(int ox, int oy, int oz, int scale, int pitch, VoxyLodTile plan,
+                   Cells cells, VoxyMacroFaces.Voxels voxels, LongPredicate isAir) {
+        this.ox = ox;
+        this.oy = oy;
+        this.oz = oz;
+        this.scale = scale;
+        this.pitch = pitch;
+        this.plan = plan;
+        this.cells = cells;
+        this.voxels = voxels;
+        this.isAir = isAir;
+        int n = scale / pitch;
+        for (int size = 1; size <= n; size *= 2)
+            for (int y = 0; y < size; y++)
+                for (int z = 0; z < size; z++)
+                    for (int x = 0; x < size; x++)
+                        stamps[Integer.numberOfTrailingZeros(size)] |= 1L << (x + n * (z + n * y));
+        int first = (int)(plan.phases() & 31);
+        long repeated = 0;
+        for (int i = 0; i < 9; i++) repeated |= (long)first << (5 * i);
+        uniformGrid = first % 8 == 0 && repeated == plan.phases();
+    }
+
+    long occupied(int x, int y, int z, long full) {
+        int dx = x * scale, dz = z * scale;
+        int align = 1 << (1 + (plan.blend(dx, dz) >> 8));
+        int phase = plan.blend(dx & -align, dz & -align);
+        int fine = 1 + (phase >> 8), fraction = phase & 255;
+        int bx = ox + dx, by = oy + y * scale, bz = oz + dz;
+        byte a = parent(fine, bx, by, bz);
+        byte b = fraction == 0 ? a : parent(fine + 1, bx, by, bz);
+        if (a != EXPOSED && b != EXPOSED) return full;
+        // One spatial subdivision in the L1..L3 shells; L4 can retain a 4-block
+        // roof or island ridge without imposing 1-block facade geometry on nearby tiles.
+        int detail = Math.min(2, fine - 1);
+        int width = Math.min(scale, Math.max(pitch, 1 << detail));
+        int n = scale / pitch;
+        long stamp = stamps[Integer.numberOfTrailingZeros(width / pitch)], bits = full;
+        for (int cy = 0; cy < scale; cy += width) {
+            for (int cz = 0; cz < scale; cz += width) {
+                for (int cx = 0; cx < scale; cx += width) {
+                    // The selected medium is already solid. When both endpoints are solid,
+                    // transition their recorded shapes at world-aligned detail coordinates.
+                    int lod = fine;
+                    if (fraction != 0 && b != NO_SOLID) {
+                        if (a == NO_SOLID || fraction >= VoxyLodTile.solidThreshold((bx + cx) >> detail, (by + cy) >> detail, (bz + cz) >> detail))
+                            lod++;
+                    }
+                    if ((lod == fine ? a : b) != EXPOSED) continue;
+                    if (empty(lod, bx + cx, by + cy, bz + cz))
+                        bits &= ~(stamp << ((cx + n * (cz + n * cy)) / pitch));
+                }
+            }
+        }
+        return bits;
+    }
+
+    private boolean empty(int parentLod, int x, int y, int z) {
+        int detail = Math.min(2, parentLod - 1);
+        for (int child = detail; child < parentLod; child++) {
+            long value = voxels.get(child, x, y, z);
+            if (value != -1L) return isAir.test(value);
+        }
+        int width = 1 << detail;
+        return allChildrenAir(detail, x & -width, y & -width, z & -width);
+    }
+
+    private boolean allChildrenAir(int lod, int x, int y, int z) {
+        if (lod == 0) return false;
+        int step = 1 << (lod - 1);
+        for (int i = 0; i < 8; i++) {
+            int cx = x + (i & 1) * step, cy = y + (i >> 2) * step, cz = z + ((i >> 1) & 1) * step;
+            long child = voxels.get(lod - 1, cx, cy, cz);
+            if (child == -1L ? !allChildrenAir(lod - 1, cx, cy, cz) : !isAir.test(child)) return false;
+        }
+        return true;
+    }
+
+    private byte parent(int lod, int x, int y, int z) {
+        // Each tile and its halo span fewer than 64 parent cells on every axis at L1+.
+        int key = (lod << 18) | ((x >> lod) & 63) | (((z >> lod) & 63) << 6) | (((y >> lod) & 63) << 12);
+        byte state = parents.get(key);
+        if (state == 0) {
+            state = classify(lod, x, y, z);
+            parents.put(key, state);
+        }
+        return state;
+    }
+
+    private byte classify(int lod, int x, int y, int z) {
+        if ((cells.get(lod, x, y, z) >>> 24) != 255) return NO_SOLID;
+        int step = 1 << lod;
+        boolean exposed = false;
+        for (int axis = 0; axis < 3; axis++) {
+            for (int sign = -step; sign <= step; sign += 2 * step) {
+                int neighbor = cells.get(lod, axis == 0 ? x + sign : x,
+                        axis == 1 ? y + sign : y, axis == 2 ? z + sign : z);
+                // Preserve the selected shore/bed and the water geometry it seals.
+                if ((neighbor >>> 24) != 0 && VoxySurface.isWater(neighbor)) return FULL;
+                exposed |= neighbor == 0;
+            }
+        }
+        return exposed ? EXPOSED : FULL;
+    }
+}

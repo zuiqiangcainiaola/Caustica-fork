@@ -1,0 +1,102 @@
+package dev.comfyfluffy.caustica.rt.terrain;
+
+import org.junit.jupiter.api.Test;
+import java.util.HashSet;
+import java.util.Set;
+import static org.junit.jupiter.api.Assertions.*;
+
+class VoxyMacroShapeTest {
+    private static final int SOLID = 0xff789abc;
+    private static final String[][] ROOF = {
+            {"....", "....", ".II.", ".II."},
+            {"....", "....", ".WWW", ".WWW"},
+            {"..C.", "..C.", ".BBR", "CBBB"},
+            {"....", "....", "....", "...."}
+    };
+
+    private static int roof(int x, int y, int z) {
+        if ((x | y | z) < 0 || x >= 4 || y >= 4 || z >= 4) return 0;
+        int c = ROOF[y][z].charAt(x);
+        return c == '.' ? 0 : c;
+    }
+
+    private static VoxyLodTile stable(int lod) {
+        long phases = 0;
+        for (int i = 0; i < 9; i++) phases |= (long)((lod - 1) * 8) << (5 * i);
+        return new VoxyLodTile(lod, phases, 0, 0, 0);
+    }
+
+    private record Face(int axis, int sign, int plane, int u, int v, int material) {}
+
+    @Test void frozenL4RoofEmitsItsRecordedL2BoundaryInAllSixDirections() {
+        // Cropped cell (-27888,176,36320). I/W/C/B/R are trapdoor, white concrete,
+        // white carpet, light blue concrete and redstone wall torch. Each entry is 4³ blocks.
+        var plan = stable(4);
+        VoxyMacroFaces.Voxels raw = (l, x, y, z) -> roof((x + 27888) >> 2, (y - 176) >> 2, (z - 36320) >> 2);
+        var materials = new VoxyMacroFaces(-27888, 176, 36320, 16, 4, plan, raw,
+                (r, x, y, z, axis, sign) -> r == 0 ? -1L : (r << 32) | 0xffffff);
+        var shape = new VoxyMacroShape(-27888, 176, 36320, 16, 4, plan,
+                (l, x, y, z) -> (x & -16) == -27888 && (y & -16) == 176 && (z & -16) == 36320 ? SOLID : 0,
+                raw, v -> v == 0);
+        var mesh = VoxySurface.mesh(1, 16, true, 0,
+                (x, y, z) -> (x | y | z) == 0 ? SOLID : 0, materials, shape);
+        Set<Face> expected = new HashSet<>(), actual = new HashSet<>();
+        for (int axis = 0; axis < 3; axis++)
+            for (int sign : new int[]{-1, 1})
+                for (int y = 0; y < 4; y++)
+                    for (int z = 0; z < 4; z++)
+                        for (int x = 0; x < 4; x++) {
+                            int c = roof(x, y, z);
+                            if (c == 0 || roof(axis == 0 ? x + sign : x, axis == 1 ? y + sign : y, axis == 2 ? z + sign : z) != 0) continue;
+                            int[] pos = {x, y, z};
+                            expected.add(new Face(axis, sign, pos[axis] + (sign > 0 ? 1 : 0),
+                                    pos[(axis + 1) % 3], pos[(axis + 2) % 3], c));
+                        }
+        for (int tri = 0; tri < mesh.indices().length / 3; tri += 2) {
+            int f = 12 * tri, lo = 3 * mesh.indices()[3 * tri], hi = 3 * mesh.indices()[3 * tri + 2];
+            var pos = mesh.positions();
+            int axis = mesh.material()[f] != 0 ? 0 : mesh.material()[f + 1] != 0 ? 1 : 2;
+            int sign = (int)mesh.material()[f + axis], u = (axis + 1) % 3, v = (axis + 2) % 3;
+            assertEquals(4 | 16 | 32, Float.floatToRawIntBits(mesh.material()[f + 9]));
+            for (int sv = (int)pos[lo + v] / 4; sv < pos[hi + v] / 4; sv++)
+                for (int su = (int)pos[lo + u] / 4; su < pos[hi + u] / 4; su++)
+                    assertTrue(actual.add(new Face(axis, sign, (int)pos[lo + axis] / 4, su, sv,
+                            Float.floatToRawIntBits(mesh.material()[f + 8]))));
+        }
+        assertEquals(expected, actual);
+    }
+
+    @Test void knownAirCarvesButMissingChildrenAndTheSelectedWaterContactStaySolid() {
+        VoxyMacroShape.Cells dry = (l, x, y, z) -> (x | y | z) >> 4 == 0 ? SOLID : 0;
+        var partial = new VoxyMacroShape(0, 0, 0, 16, 4, stable(4), dry,
+                (l, x, y, z) -> l == 0 && x < 4 && y < 4 && z < 4 ? 0L : -1L, v -> v == 0);
+        assertEquals(~1L, partial.occupied(0, 0, 0, -1L));
+        var wet = new VoxyMacroShape(0, 0, 0, 16, 4, stable(4),
+                (l, x, y, z) -> x == 16 ? VoxySurface.water(0x3f76e4, 8) : dry.get(l, x, y, z),
+                (l, x, y, z) -> { throw new AssertionError("wet parent sampled"); }, v -> v == 0);
+        assertEquals(-1L, wet.occupied(0, 0, 0, -1L));
+    }
+
+    @Test void differentGridPitchesCullTheSharedRefinedSolidAtTheTileSeam() {
+        VoxyMacroShape.Cells parents = (l, x, y, z) -> x >= 56 && x < 72 && y >= 0 && y < 8 && z >= 0 && z < 8 ? SOLID : 0;
+        VoxyMacroFaces.Voxels raw = (l, x, y, z) -> y >= 0 && y < 4 && z >= 0 && z < 4 ? 7 : 0;
+        for (int ox : new int[]{0, 64}) {
+            var stable = stable(3);
+            var plan = ox == 0 ? new VoxyLodTile(3, (stable.phases() & ~31L) | 8L, 0, 0, 0) : stable;
+            int grid = 1 << plan.gridLod();
+            assertEquals(ox == 0 ? 4 : 8, grid);
+            var faces = new VoxyMacroFaces(ox, 0, 0, grid, 4, plan, raw, (r, x, y, z, a, s) -> r << 32);
+            var shape = new VoxyMacroShape(ox, 0, 0, grid, faces.pitch(), plan, parents, raw, v -> v == 0);
+            var mesh = VoxySurface.mesh(64 / grid, grid, true, 0,
+                    (x, y, z) -> parents.get(3, ox + x * grid, y * grid, z * grid), faces, shape);
+            int ends = 0;
+            for (int tri = 0; tri < mesh.indices().length / 3; tri++) {
+                if (mesh.material()[tri * 12] == 0) continue;
+                int pos = 3 * mesh.indices()[tri * 3];
+                assertEquals(ox == 0 ? 56f : 72f, mesh.positions()[pos] + ox);
+                ends++;
+            }
+            assertEquals(2, ends);
+        }
+    }
+}

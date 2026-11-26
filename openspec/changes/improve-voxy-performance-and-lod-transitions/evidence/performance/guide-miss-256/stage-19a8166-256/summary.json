@@ -1,0 +1,58 @@
+{
+  "sha256": "2dbbeecbdb47551f1efb1b1511ca7473d8bfa8654eb1020666b4c8003d48f9fb",
+  "fixture_sha256": "87185c4e3bede07d26ee28eda8087cdd1113fd1455d0de4170c0ff30aaade33a",
+  "radius_chunks": 256,
+  "warmup_s": 60,
+  "laps": 1,
+  "images": false,
+  "load": false,
+  "jfr": false,
+  "opacity": false,
+  "route_s": 96,
+  "speed_blocks_s": 10,
+  "snapshot": "4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd",
+  "interval_source": "successful real vkQueuePresentKHR return; FG off",
+  "frame_intervals": 10362,
+  "seconds": 96.05929950000001,
+  "p95_ms": 10.0727,
+  "p99_ms": 11.169699999999999,
+  "at_most_16_7ms_pct": 99.58502219648716,
+  "at_most_33_3ms_pct": 99.99034935340669,
+  "over_50ms_count": 0,
+  "over_50ms_per_minute": 0.0,
+  "max_ms": 37.509699999999995,
+  "gpu_total_peak_mib_full_process": 1931,
+  "non_successful_presents_on_route": 0,
+  "window_restores_on_route": 0,
+  "uninterrupted_presentation": true,
+  "route_work": {
+    "samples": 93,
+    "lodRefreshSupported": true,
+    "counts": {
+      "missing": {
+        "median": 0,
+        "max": 3490
+      },
+      "queuedReextract": {
+        "median": 0,
+        "max": 212
+      },
+      "lodRefresh": {
+        "median": 0,
+        "max": 230
+      },
+      "inFlight": {
+        "median": 32,
+        "max": 32
+      },
+      "queuedUnique": {
+        "median": 93,
+        "max": 3723
+      },
+      "pendingUnique": {
+        "median": 125,
+        "max": 3755
+      }
+    }
+  }
+}

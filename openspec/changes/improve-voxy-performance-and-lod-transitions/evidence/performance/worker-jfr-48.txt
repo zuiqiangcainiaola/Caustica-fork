@@ -1,0 +1,16 @@
+jdk.ExecutionSample rt-worker-N
+ 702 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap.find
+ 439 dev.comfyfluffy.caustica.rt.terrain.VoxySurface.mesh -> dev.comfyfluffy.caustica.rt.terrain.VoxySurface.mesh
+ 341 dev.comfyfluffy.caustica.rt.terrain.RtSectionSnapshots$Region.getBlockState -> net.minecraft.world.level.chunk.PalettedContainer.get
+ 277 dev.comfyfluffy.caustica.rt.terrain.RtSectionSnapshots$Region.getBlockTint -> net.minecraft.world.level.biome.BiomeManager.getBiome
+ 216 dev.comfyfluffy.caustica.rt.terrain.RtTerrainMesher$QuadCapture.isCulled -> net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase.skipRendering
+ 203 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> me.cortex.voxy.common.world.WorldSection.copyData
+ 111 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap.computeIfAbsent
+jdk.ObjectAllocationSample rt-worker-N
+ 13883909008 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> java.lang.invoke.DirectMethodHandle.allocateInstance
+ 12042732368 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> java.util.Arrays.copyOf
+ 10019336616 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read -> dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain.read
+ 2069606664 dev.comfyfluffy.caustica.rt.terrain.RtTerrainMesher.packSection -> dev.comfyfluffy.caustica.rt.terrain.RtTerrainMesher.packSection
+ 1651274656 dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain$TilePages.cell -> dev.comfyfluffy.caustica.rt.terrain.VoxyWorldTerrain$TilePages.cell
+ 1373883024 dev.comfyfluffy.caustica.rt.terrain.RtLightGrid.build -> dev.comfyfluffy.caustica.rt.terrain.RtLightGrid.build
+ 1035114384 dev.comfyfluffy.caustica.rt.terrain.VoxySurface.mesh -> dev.comfyfluffy.caustica.rt.terrain.VoxySurface.mesh

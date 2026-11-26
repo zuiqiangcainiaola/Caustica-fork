@@ -371,8 +371,8 @@ public final class RtTerrain {
     }
 
     /**
-     * Request a full residency clear, applied on the next {@link #tick} (render thread, where the RT
-     * context is available). Wired to Fabric's {@code InvalidateRenderStateCallback} — vanilla's
+     * Request a full residency clear, applied by the next terrain tick or frame on the render
+     * thread. Wired to Fabric's {@code InvalidateRenderStateCallback} — vanilla's
      * {@link net.minecraft.client.renderer.extract.LevelExtractor#allChanged()}, which fires on a
      * dimension change (via {@code setLevel}), a render-distance change, and F3+A. Thread-safe.
      */
@@ -402,10 +402,7 @@ public final class RtTerrain {
         // render-distance change, and F3+A. Without it, End→Overworld keeps the old dimension's geometry:
         // residency is keyed by raw section coords (no world identity), so the same coords stay resident
         // and are never rebuilt for the new world.
-        if (fullClearRequested) {
-            fullClearRequested = false;
-            clear(ctx, false);
-        }
+        applyRequestedClear(ctx);
 
         int pbx = mc.player.getBlockX();
         int pby = mc.player.getBlockY();
@@ -462,8 +459,18 @@ public final class RtTerrain {
         if (mc.level == null || mc.player == null) {
             return;
         }
+        // A level switch can land between ticks. Never trace the previous level on the first
+        // frame after the switch, when the new level's reconstruction history is initialized.
+        applyRequestedClear(ctx);
         lastFrameStreamNanos = System.nanoTime();
         stream(ctx);
+    }
+
+    private void applyRequestedClear(RtContext ctx) {
+        if (fullClearRequested) {
+            fullClearRequested = false;
+            clear(ctx, false);
+        }
     }
 
     /**
@@ -1279,6 +1286,24 @@ public final class RtTerrain {
         queue.removeLong(last);
     }
 
+    private VoxyFaceMaterials macroMaterials;
+
+    private VoxyFaceMaterials macroMaterials(DispatchContext dispatch, RtMaterialRegistry.Snapshot snapshot) {
+        if (macroMaterials == null || !macroMaterials.matches(dispatch.modelSet(), snapshot)) {
+            macroMaterials = new VoxyFaceMaterials(dispatch.modelSet(), dispatch.blockColors(), snapshot);
+        }
+        return macroMaterials;
+    }
+
+    private static CpuSection buildModelSection(BlockAndTintGetter region, DispatchContext dispatch,
+                                                RtMaterialRegistry.Snapshot materials, int sx, int sy, int sz) {
+        WorkerTessState ws = WORKER_TESS.get();
+        ws.reset(dispatch.blockColors(), dispatch.blockSpriteFinder());
+        FluidRenderer fluidRenderer = new FluidRenderer(dispatch.fluidModelSet());
+        return buildCpuSection(region, dispatch.modelSet(), ws.blockEmitter, ws.blockRandom,
+                ws.capture, fluidRenderer, ws.fluidCapture, ws.mesh, ws.pos, materials, sx, sy, sz);
+    }
+
     /** Snapshot one section and dispatch its complete worker → GPU build lifecycle. */
     private void dispatchSectionBuild(DispatchContext dispatch, long key, int sx, int sy, int sz) {
         RtFrameStats.FRAME.count("sectionsSnapshotted", 1);
@@ -1292,6 +1317,7 @@ public final class RtTerrain {
             dirtyGroup = NO_DIRTY_GROUP;
         }
         RtMaterialRegistry.Snapshot materialSnapshot = RtMaterialRegistry.INSTANCE.requireSnapshot();
+        VoxyFaceMaterials faceMaterials = tile == null ? null : macroMaterials(dispatch, materialSnapshot);
         SectionTask task = new SectionTask(key, token, sx << 4, sy << 4, sz << 4, dirtyGroup,
                 terrainEpoch, materialSnapshot.epoch(), far != null);
         task.lodPlan = tile;
@@ -1305,16 +1331,12 @@ public final class RtTerrain {
                     }
                     CpuSection cpu;
                     if (far != null) {
-                        int waterMaterial = materialSnapshot.waterId();
-                        cpu = tile == null ? far.mesh(sx, sy, sz, waterMaterial)
-                                : far.meshTile(sx, sy, sz, tile, waterMaterial);
+                        cpu = tile == null ? far.mesh(sx, sy, sz, materialSnapshot.waterId(),
+                                recorded -> buildModelSection(recorded, dispatch, materialSnapshot, sx, sy, sz))
+                                : far.meshTile(sx, sy, sz, tile, faceMaterials);
                         task.missingVoxyData = cpu == VoxyTerrain.MISSING;
                     } else {
-                        WorkerTessState ws = WORKER_TESS.get();
-                        ws.reset(dispatch.blockColors(), dispatch.blockSpriteFinder());
-                        FluidRenderer fluidRenderer = new FluidRenderer(dispatch.fluidModelSet());
-                        cpu = buildCpuSection(region, dispatch.modelSet(), ws.blockEmitter, ws.blockRandom,
-                                ws.capture, fluidRenderer, ws.fluidCapture, ws.mesh, ws.pos, materialSnapshot, sx, sy, sz);
+                        cpu = buildModelSection(region, dispatch, materialSnapshot, sx, sy, sz);
                     }
                     if (!isTaskCurrent(task)) {
                         completeTask(task, null, null, null);
@@ -1928,6 +1950,7 @@ public final class RtTerrain {
     /** Full teardown (world exit / shutdown): drain the GPU, then free everything incl. an in-flight build. */
     private void clear(RtContext ctx, boolean shutdown) {
         voxy = null;
+        macroMaterials = null;
         lastRecorded = null;
         lodTiles.clear();
         lodRefresh.clear();

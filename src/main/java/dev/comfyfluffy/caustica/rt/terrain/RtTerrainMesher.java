@@ -98,8 +98,12 @@ final class RtTerrainMesher {
                                               int scx, int scy, int scz) {
         capture.materials = materials;
         fluidCapture.materials = materials;
-        tessellate(region, modelSet, blockEmitter, blockRandom, capture,
-                fluidRenderer, fluidCapture, mesh, m, scx, scy, scz);
+        try {
+            tessellate(region, modelSet, blockEmitter, blockRandom, capture,
+                    fluidRenderer, fluidCapture, mesh, m, scx, scy, scz);
+        } finally {
+            capture.view = null;
+        }
         if (mesh.isEmpty()) {
             return new CpuSection(null, null);
         }
@@ -446,9 +450,9 @@ final class RtTerrainMesher {
             // Connected-texture overlays may use CUTOUT even on a solid block. Keep plants and
             // translucent materials out of the wet-film path, but let such overlays match the base.
             q.rainBiome = ny > -0.25f && !q.translucent && (!q.cutout || state.canOcclude())
-                    && view instanceof RtSectionSnapshots.Region region && region.rainBiomeAt(pos);
+                    && view instanceof RtRainView region && region.rainBiomeAt(pos);
             if (q.rainBiome) {
-                RtSectionSnapshots.Region region = (RtSectionSnapshots.Region) view;
+                RtRainView region = (RtRainView) view;
                 if (ny > 0.85f) {
                     region.rainExposureCorners(pos, rainSkyScratch, rainCornerScratch);
                     for (int i = 0; i < 4; i++) {

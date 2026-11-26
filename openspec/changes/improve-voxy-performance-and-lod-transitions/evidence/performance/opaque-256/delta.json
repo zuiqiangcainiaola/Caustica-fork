@@ -1,0 +1,31 @@
+{
+  "base": "6645d0d652bc9111ad01c6791cc329efb3d2fc7b89aadebfdbe1693ab7398a4c",
+  "variant": "1a16fdf27ec0b7620808217bd1acfe7343758e1d09ff31c3b272c5fb7ea66cb2",
+  "deltas": {
+    "p95_ms": {
+      "control": 11.820699999999999,
+      "candidate": 12.510399999999999,
+      "difference": 0.6897000000000002,
+      "percent": 5.834679841295354
+    },
+    "p99_ms": {
+      "control": 13.7503,
+      "candidate": 14.7098,
+      "difference": 0.9595000000000002,
+      "percent": 6.978029570263922
+    },
+    "over_50ms_per_minute": {
+      "control": 0.0,
+      "candidate": 0.0,
+      "difference": 0.0,
+      "percent": null
+    },
+    "gpu_total_peak_mib_full_process": {
+      "control": 3801,
+      "candidate": 3557,
+      "difference": -244,
+      "percent": -6.419363325440674
+    }
+  },
+  "lower_p95_in_8s_bins": 0
+}
