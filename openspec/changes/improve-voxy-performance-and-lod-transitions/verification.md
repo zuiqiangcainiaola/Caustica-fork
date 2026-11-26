@@ -1,6 +1,20 @@
 # 本轮实机验收
 
-最近暂停于 2026-11-26。当前产品提交为 `2412657`，本地安装包、仍能复现的窗格突变、截图和各组恢复位置见[暂停交接](pause-2026-11-26.md)。
+2026-11-26 已从 `2412657` 恢复。A–E 的开发工作树在 `D:\biancheng\game\Caustica-test-outputs\worktrees\` 下，分别以组名命名。暂停时的安装包、窗格突变连续帧和原始证据映射见[暂停交接](pause-2026-11-26.md)。
+
+### 恢复后的 256 档实拍与性能
+
+11 月 26 日晚在同一观察点重拍，`2412657` 的塔身、屋顶和树线可以分别辨认，五处地标均已连续驻留两秒。真雪峰模型顶投影在 (996,497)，其上方原 L4 中心在 (995,495)。水面下方的平直截面与冻存记录的边界重合。[同机位两张全景和原尺寸裁区](D:/biancheng/game/Caustica-test-outputs/integration/observer-256-d97a729-2412657.png)
+
+同晚 256 档普通包首对各完整飞行 96 秒。`d97a729` 与 `2412657` 的 P95 分别为 9.813、10.862 ms，P99 为 10.346、12.917 ms，各有 0 个超过 50 ms 的长帧。旧版在玩家取得控制后的 35–58 秒静止窗口内 P95 为 9.588 ms，候选为 11.239 ms。飞行过程中两版 GPU 利用率中位数均为 100%。这次单对测量未达到要求。候选路线尾段与一次短 CPU 打包诊断最多重叠数秒，正式三档配对须在锁包后独占执行。[基线逐次记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/anchor-d97a729-ridge-256/summary.json) · [候选逐次记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/anchor-2412657-ridge-256/summary.json)
+
+### 高楼原版到 Voxy 的交接参考
+
+候选 `1c21512` 包含细网格与宏网格的排队修复 `85cbdc4` 和宏瓦片共享顶点 `014c018`。红桥仍有 5,368 个三角形，上传字节从 450,916 降至 368,932。标准 Gradle 离线构建与 97 项 JUnit 通过。JAR 大小为 21,458,691 字节，372 项 ZIP 校验通过，交给 B 的安装包与 Gradle 输出逐字节相同。OpenSpec 严格校验 3 项通过。[阶段安装包](D:/biancheng/game/Caustica-test-outputs/integration/caustica-1c21512.jar) · [构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-1c21512.log)
+
+高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
+
+Photon 将 Voxy 面的采样颜色与染色相乘，另存材质和光照。Bliss 的 DH 地形着色器提供按距离丢弃近端远景片元的可选路径。前者可用于核对红桥与树冠的材质信息，后者依赖近景能够补上被裁去的区域。对于已经拍到的细网格排队问题，复测需同时检查可见窗格与实际驻留。[Photon 实心材质](https://github.com/sixthsurge/photon/blob/2a3d502c17d2e310412c717be47241f014cba7fc/shaders/program/voxy_opaque.glsl) · [Bliss 距离裁剪](https://github.com/X0nk/Bliss-Shader/blob/81e403ed308141039a09d792a36f8eb328898a60/shaders/dimensions/DH_solid.fsh#L159-L168)
 
 性能与画面基线为 `d97a72951e1dffa77447d1799414e5e586724b57`。已用逐字节比较核对 `build/voxy-phase4/phase3-caustica-0.5.jar` 与集成前的 `build/libs/caustica-0.5.jar` 一致，ZIP 校验通过。工作树的共同起点 `b6302e4` 只增加本轮规范。
 
