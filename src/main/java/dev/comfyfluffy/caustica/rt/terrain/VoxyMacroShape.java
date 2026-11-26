@@ -13,7 +13,8 @@ final class VoxyMacroShape {
     private final Cells cells;
     private final VoxyMacroFaces.Voxels voxels;
     private final LongPredicate isAir;
-    private final LongPredicate isPane;
+    interface WindowSections { boolean contains(int x, int y, int z); }
+    private final WindowSections windows;
     private final byte[] paneSections;
     private final Int2ByteOpenHashMap parents = new Int2ByteOpenHashMap();
     private final long[] stamps = new long[3];
@@ -25,10 +26,10 @@ final class VoxyMacroShape {
     }
 
     VoxyMacroShape(int ox, int oy, int oz, int scale, int pitch, VoxyLodTile plan,
-                   Cells cells, VoxyMacroFaces.Voxels voxels, LongPredicate isAir, LongPredicate isPane) {
-        this.isPane = isPane;
+                   Cells cells, VoxyMacroFaces.Voxels voxels, LongPredicate isAir, WindowSections windows) {
+        this.windows = windows;
         // A 64-block tile and its halo span at most six aligned 16-block sections per axis.
-        paneSections = pitch == 1 && isPane != null ? new byte[512] : null;
+        paneSections = pitch == 1 && windows != null ? new byte[512] : null;
         this.ox = ox;
         this.oy = oy;
         this.oz = oz;
@@ -125,23 +126,9 @@ final class VoxyMacroShape {
     private boolean paneSection(int x, int y, int z) {
         int slot = ((x >> 4) & 7) | (((z >> 4) & 7) << 3) | (((y >> 4) & 7) << 6);
         if (paneSections[slot] == 0) {
-            paneSections[slot] = (byte)(containsPane(x & -16, y & -16, z & -16) ? 1 : -1);
+            paneSections[slot] = (byte)(windows.contains(x, y, z) ? 1 : -1);
         }
         return paneSections[slot] > 0;
-    }
-
-    private boolean containsPane(int x, int y, int z) {
-        for (int dy = 0; dy < 16; dy += 2) {
-            for (int dz = 0; dz < 16; dz += 2) {
-                for (int dx = 0; dx < 16; dx += 2) {
-                    long v = voxels.get(1, x + dx, y + dy, z + dz);
-                    // The aligned section lies entirely within a single L1 record page.
-                    if (v == -1L) return false;
-                    if (!isAir.test(v) && isPane.test(v)) return true;
-                }
-            }
-        }
-        return false;
     }
 
     private boolean empty(int parentLod, int x, int y, int z) {

@@ -28,6 +28,18 @@ class VoxyMacroShapeTest {
 
     private record Face(int axis, int sign, int plane, int u, int v, int material) {}
 
+    @Test void windowSectionBitsFollowVoxyPageOrderAcrossNegativeWorldCoordinates() {
+        long mask = 0;
+        for (int y = 0; y < 32; y += 8) for (int z = 0; z < 32; z += 8) for (int x = 0; x < 32; x += 8) {
+            int i = x | z << 5 | y << 10;
+            long bit = VoxyWorldTerrain.paneSectionBit(i, i >> 10, i >> 5);
+            assertEquals(bit, VoxyWorldTerrain.paneSectionBit(x - 32 + 7, y + 32 + 7, z - 64 + 7));
+            assertEquals(0, mask & bit);
+            mask |= bit;
+        }
+        assertEquals(-1L, mask);
+    }
+
     @Test void recordedPanePreservesAnOpeningOneParentBehindTheBalcony() {
         var plan = stable(2);
         // x=4..7 is a surrounded L2 parent, x=8..11 borders exterior air. One
@@ -35,14 +47,14 @@ class VoxyMacroShapeTest {
         VoxyMacroShape.Cells cells = (l, x, y, z) -> x >= 12 || (l == 1 && x >= 4 && x < 6) ? 0 : SOLID;
         VoxyMacroFaces.Voxels raw = (l, x, y, z) -> l == 1 ? (x == 8 ? 7L : 1L)
                 : x == 5 ? 0L : 1L;
-        var windows = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, v -> v == 7);
+        var windows = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, (x, y, z) -> true);
         long bits = windows.occupied(1, 0, 0, -1L);
         assertFalse(windows.canSkipInterior(1, 0, 0));
         assertEquals(0xddddddddddddddddL, bits);
-        var plain = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, v -> false);
+        var plain = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, (x, y, z) -> false);
         assertEquals(-1L, plain.occupied(1, 0, 0, -1L));
         var missing = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells,
-                (l, x, y, z) -> l == 0 ? -1L : raw.get(l, x, y, z), v -> v == 0, v -> v == 7);
+                (l, x, y, z) -> l == 0 ? -1L : raw.get(l, x, y, z), v -> v == 0, (x, y, z) -> true);
         assertEquals(-1L, missing.occupied(1, 0, 0, -1L));
     }
 

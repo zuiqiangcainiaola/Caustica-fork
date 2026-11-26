@@ -42,7 +42,7 @@ final class VoxyWorldTerrain extends VoxyTerrain {
     private static FileLock exclusiveLock;
     private static final int[] AIR = {0};
     private record Tile(int lod, int x, int y, int z) {}
-    private record Snapshot(int[] colors, long timestamp) {}
+    private record Snapshot(int[] colors, long paneSections, long timestamp) {}
 
     private final WorldIdentifier id;
     private final VoxyInstance instance;
@@ -50,6 +50,7 @@ final class VoxyWorldTerrain extends VoxyTerrain {
     // Accessed under read()'s monitor. Voxy assigns dense block IDs; ID zero is air.
     private static final int UNKNOWN_COLOR = 0x10000;
     private int[] palette = {0};
+    private byte[] paneTypes = {0};
     private final long[] pageData = new long[WorldSection.SECTION_VOLUME];
 
     private final ClientLevel level;
@@ -166,13 +167,8 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             var pages = new TilePages(engine);
             var solids = new VoxyMacroFaces(sx << 4, sy << 4, sz << 4, grid, WorldEngine.MAX_LOD_LAYER,
                     plan, records::voxel, records::face);
-            var mapper = engine.getMapper();
             var shape = new VoxyMacroShape(sx << 4, sy << 4, sz << 4, grid, solids.pitch(), plan,
-                    pages::cell, records::voxel, Mapper::isAir,
-                    voxel -> {
-                        var block = mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)).getBlock();
-                        return block == Blocks.GLASS_PANE || block instanceof StainedGlassPaneBlock;
-                    });
+                    pages::cell, records::voxel, Mapper::isAir, pages::containsPanes);
             var packed = VoxySurface.mesh(64 / grid, grid, true, waterMaterial, (x, y, z) -> {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
@@ -198,6 +194,7 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         private final WorldEngine engine;
         private static final int[] NO_PAGE = {ABSENT};
         private final int[][][] pages = new int[WorldEngine.MAX_LOD_LAYER + 1][][];
+        private final long[] paneSections = new long[64];
 
         TilePages(WorldEngine engine) {
             this.engine = engine;
@@ -213,11 +210,19 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             if (layer == null) pages[lod] = layer = new int[64][];
             int[] page = layer[slot];
             if (page == null) {
-                int[] colors = read(engine, new Tile(lod, px, py, pz));
+                Snapshot snapshot = readSnapshot(engine, new Tile(lod, px, py, pz));
+                if (lod == 1) paneSections[slot] = snapshot.paneSections;
+                int[] colors = snapshot.colors;
                 page = colors == null ? NO_PAGE : colors;
                 layer[slot] = page;
             }
             return sample(page, x >> lod, y >> lod, z >> lod);
+        }
+
+        boolean containsPanes(int x, int y, int z) {
+            cell(1, x, y, z);
+            int slot = ((x >> 6) & 3) | (((z >> 6) & 3) << 2) | (((y >> 6) & 3) << 4);
+            return (paneSections[slot] & paneSectionBit(x >> 1, y >> 1, z >> 1)) != 0;
         }
 
         int surface(int preferred, int x, int y, int z, int grid) {
@@ -307,10 +312,14 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         return result;
     }
 
-    private synchronized int[] read(WorldEngine engine, Tile key) {
+    private int[] read(WorldEngine engine, Tile key) {
+        return readSnapshot(engine, key).colors;
+    }
+
+    private synchronized Snapshot readSnapshot(WorldEngine engine, Tile key) {
         long now = System.nanoTime();
         var cached = cache.get(key);
-        if (cached != null && now - cached.timestamp < 10_000_000_000L) return cached.colors;
+        if (cached != null && now - cached.timestamp < 10_000_000_000L) return cached;
         var section = engine.acquireIfExists(key.lod, key.x, key.y, key.z);
         int[] colors = null;
         if (section != null) {
@@ -321,9 +330,34 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             }
             colors = decodePage(engine.getMapper());
         }
-        cache.put(key, new Snapshot(colors, now));
+        long panes = key.lod == 1 && colors != null && colors != AIR ? findPaneSections(engine.getMapper()) : 0L;
+        var snapshot = new Snapshot(colors, panes, now);
+        cache.put(key, snapshot);
         if (cache.size() > 192) cache.pollFirstEntry();
-        return colors;
+        return snapshot;
+    }
+
+    // Each L1 page spans 4x4x4 vanilla sections. Classify a state's pane type once;
+    // builds that reuse this color snapshot also reuse its 64 section bits.
+    private long findPaneSections(Mapper mapper) {
+        if (paneTypes.length < palette.length) paneTypes = Arrays.copyOf(paneTypes, palette.length);
+        long sections = 0L;
+        for (int i = 0; i < pageData.length; i++) {
+            int id = Mapper.getBlockId(pageData[i]);
+            if (id == 0) continue;
+            byte type = paneTypes[id];
+            if (type == 0) {
+                var block = mapper.getBlockStateFromBlockId(id).getBlock();
+                paneTypes[id] = type = (byte)((block == Blocks.GLASS_PANE || block instanceof StainedGlassPaneBlock) ? 1 : -1);
+            }
+            if (type > 0) sections |= paneSectionBit(i, i >> 10, i >> 5);
+        }
+        return sections;
+    }
+
+    static long paneSectionBit(int x, int y, int z) {
+        // Input is in L1 voxel coordinates, packed in x/z/y order by WorldSection.
+        return 1L << (((x >> 3) & 3) | (((z >> 3) & 3) << 2) | (((y >> 3) & 3) << 4));
     }
 
     private int[] decodePage(Mapper mapper) {
