@@ -30,6 +30,12 @@ C 在 `2412657` 两份独立实例复现了发光面残留。东移停稳后，�
 
 本次阶段包为 21,470,520 字节，374 个 ZIP 条目通过 CRC 校验，与 Gradle 构建输出逐字节一致。完整 JUnit 共 102 项通过，OpenSpec 严格校验 3 项通过。[阶段 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-1c73570.jar) · [构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-1c73570.log)
 
+在远端原生第 1170 帧的同一组视线中，基于冻结存档的 271 条窗面射线有 132 条被旧宏网格挡错。`be34a70` 保留真实阳台，在包含窗玻璃的区段恢复凹陷立面，正确命中从 139 升到 268。扩大到整幅 1,056 条射线，误判玻璃从 32 降至 15，窗面向前错出超过一格的从 71 降至 18。两块高楼瓦片的三角形由 17,218 增至 23,058，红桥和 128 档屋顶的三角形数持平。产品包 `6dabc1b` 经完整 Gradle 构建，104 项 JUnit、375 个 ZIP 条目及 3 项 OpenSpec 严格校验通过；窗带的实拍和飞行性能另行验收。[逐射线复现与构建耗时](evidence/distant-surfaces/recessed-windows.md) · [阶段 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-6dabc1b.jar)
+
+### 256 档飞行中间接光照的实际工作量
+
+在同机同路线的分段计时包中，`d97a729` 到 `1c21512` 的飞行期间间接光照 GPU 中位数由 4.200 升至 4.679 ms，主射线由 1.332 降至 1.204 ms。另启动两个独立客户端，仅在选定帧的稀疏像素上统计实际进入的着色分支。两版共 242 条记录通过计数守恒检查。候选整趟的局部光源网格命中比例由 11.69% 升至 43.31%，每像素局部候选数从 0.330 升至 1.254，12 个时段全部增加。间接阴影射线由每像素 2.435 升至 2.573，其中水下定向散射采样由 1.877 升至 1.987。后续单变量对照使用同一材质和路程，测量局部光源读取和水中投影的实际耗时。[GPU 分段对照](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/six-diagnostics.md) · [逐时段采样与守恒检查](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/indirect-work-results.md)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
