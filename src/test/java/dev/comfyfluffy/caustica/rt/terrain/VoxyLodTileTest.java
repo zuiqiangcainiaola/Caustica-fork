@@ -61,7 +61,7 @@ class VoxyLodTileTest {
         originals[2] = 2;
         originals[stride] = 14;
         originals[stride + 1] = 14;
-        originals[stride + 2] = 14;
+        originals[stride + 2] = 2;
         var lights = new VoxyFineHandoff.LightCells(originals);
         int x = -27658 & ~15, y = 152 & ~15, z = 36323 & ~15;
         boolean sawOne = false;
@@ -69,7 +69,7 @@ class VoxyLodTileTest {
             lights.update(x, y, z, -27681, eyeZ, 144);
             int expected = 0;
             if (VoxyFineHandoff.owns(x+2, y+2, z+2, -27681, eyeZ, 144)) expected++;
-            if (VoxyFineHandoff.owns(x+14, y+14, z+14, -27681, eyeZ, 144)) expected++;
+            if (VoxyFineHandoff.owns(x+14, y+14, z+2, -27681, eyeZ, 144)) expected++;
             assertEquals(expected * stride, lights.records.length);
             sawOne |= expected == 1;
         }
