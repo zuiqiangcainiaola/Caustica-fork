@@ -337,7 +337,10 @@ def execute_step(instance, profile, step, process, output, take, radius):
                    'wallclock_legs': wallclock_legs(telemetry, lines[2:])}, completed)
 
 
-def run_session(directory, spec, first, last, take, radius=None, skip=()):
+DEFAULT_PROBE = Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/visualflight.jar')
+
+
+def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
@@ -354,7 +357,7 @@ def run_session(directory, spec, first, last, take, radius=None, skip=()):
             or json.loads((instance/'config/voxy-config.json').read_text())['ingest_enabled']):
         raise ValueError(f'Instance settings or mods do not match profile {profile}: {instance}')
     if installed:
-        shutil.copy2(Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/visualflight.jar'), mods/'visualflight.jar')
+        shutil.copy2(probe, mods/'visualflight.jar')
     if any((instance/f).exists() for f in ('flight.txt', 'queue.txt')):
         raise ValueError(f'Instance has pending work: {instance}')
     steps = [directory/profile/filename for filename in json.loads((directory/profile/'order.json').read_text())]
@@ -402,6 +405,7 @@ if __name__ == '__main__':
     run = sub.add_parser('run', help='Run the selected independent instances serially.')
     run.add_argument('directory', type=Path)
     run.add_argument('sessions', nargs='+', metavar='PROFILE=INSTANCE')
+    run.add_argument('--probe', type=Path, default=DEFAULT_PROBE, help='Trace companion to install in this instance.')
     run.add_argument('--first', help='Start at this named step, inclusive.')
     run.add_argument('--last', help='End at this named step, inclusive.')
     run.add_argument('--take', help='Suffix for a repeat capture, e.g. r2. Keeps earlier evidence.')
@@ -420,4 +424,4 @@ if __name__ == '__main__':
         if args.take and not re.fullmatch(r'[A-Za-z0-9-]+',args.take):
             parser.error('Use letters, numbers or hyphens in --take')
         for session in args.sessions:
-            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip)
+            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip,args.probe)
