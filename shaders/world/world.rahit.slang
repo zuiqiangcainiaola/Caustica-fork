@@ -54,6 +54,29 @@ void transmitWaterShadow(inout Payload payload, float3 tint) {
     IgnoreHit();
 }
 
+// The two resident BLASes use the same occupied 4-block cell, its persistent tile seed and
+// the primary camera, including during secondary and shadow traversal. The ownership boundary
+// is independent of pixel, sample, frame number and ray direction.
+bool recordedOwnsHit(float3 localHit, uint3 sectionOffset, uint extent, uint packedRange,
+                     float3 instanceOrigin, float2 eyeXZ) {
+    uint3 cell = uint3(clamp(floor(localHit * 0.25), float3(0), float3(extent / 4u - 1u)));
+    uint3 inTile = cell + 4u * sectionOffset;
+    uint h = (inTile.x + 16u * inTile.z + 256u * inTile.y) ^ ((packedRange & 255u) * 0x9e3779b9u);
+    h ^= h >> 16u;
+    h *= 0x85ebca6bu;
+    h ^= h >> 13u;
+    float3 centre = instanceOrigin + float3(cell) * 4.0 + 2.0;
+    float2 distance = abs(centre.xz - floor(eyeXZ));
+    return max(distance.x, distance.y) <= float((packedRange >> 8u) + (h >> 1u) % 36u);
+}
+
+bool keepRecordedCell(float3 localHit, uint3 sectionOffset, uint extent, uint packedRange) {
+    // Terrain instance transforms are integer translations relative to the current terrain rebase.
+    float3 origin = mul(ObjectToWorld3x4(), float4(0, 0, 0, 1));
+    return recordedOwnsHit(localHit, sectionOffset, extent, packedRange, origin,
+                           ConstPtr<WorldPush>(pc.worldPushAddr)[0].camOffset.xz);
+}
+
 [shader("anyhit")]
 void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) {
     uint pid = PrimitiveIndex();
@@ -112,6 +135,18 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     Section sec = ConstPtr<Section>(pc.tableAddr)[InstanceID()];
     uint bucket = GeometryIndex();
     uint tri = pid + sec.triBase[bucket];
+    if (sec.triBase[0] == 0xffffffffu) {
+        TerrainPrim recorded = ConstPtr<TerrainPrim>(sec.primAddr)[tri];
+        if ((sec.triBase[2] >> 8u) != 0u) {
+            uint i = sec.triBase[3];
+            uint3 section = uint3(i & 3u, i >> 4u, (i >> 2u) & 3u);
+            float3 hit = ObjectRayOrigin() + RayTCurrent() * ObjectRayDirection() - 0.01 * recorded.normal.xyz;
+            if (!keepRecordedCell(hit, section, 16u, sec.triBase[2])) IgnoreHit();
+        }
+        bucket = (recorded.flags >> 6u) & 3u;
+        if (bucket == 0u || (bucket != BUCKET_CUTOUT && (RayFlags() & RAY_FLAG_SKIP_CLOSEST_HIT_SHADER) == 0u))
+            return;
+    }
 
     // Water radiance rays use a closest-hit-only SBT record. Shadow rays run this record: tint sunlight by
     // the biome water color, then keep walking so submerged terrain is lit by colored transmission.
@@ -151,6 +186,9 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
             uint3 cell = uint3(clamp(floor(hit / 16.0), float3(0), float3(3)));
             uint bit = cell.x + 4u * cell.z + 16u * cell.y;
             if (((sec.uvAddr >> bit) & uint64_t(1)) != 0) IgnoreHit();
+            uint mixed = bit < 32u ? sec.triBase[2] : sec.triBase[3];
+            if (((mixed >> (bit & 31u)) & 1u) != 0u && keepRecordedCell(hit, uint3(0), 64u, sec.triBase[0]))
+                IgnoreHit();
         }
         if ((cutout.flags & TERRAIN_PRIM_VOXY_WATER) != 0u
                 && (RayFlags() & RAY_FLAG_SKIP_CLOSEST_HIT_SHADER) != 0u)

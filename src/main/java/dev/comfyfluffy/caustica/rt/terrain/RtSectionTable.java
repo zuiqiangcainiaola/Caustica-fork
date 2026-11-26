@@ -169,12 +169,26 @@ final class RtSectionTable {
         long offset = (long) geom.slot * SECTION_ENTRY_BYTES;
         long base = buffer.mapped + offset;
         MemoryUtil.memPutLong(base, geom.material.deviceAddress);
-        // Distant cutout records have flat materials and use this lane for 4×4×4 fine-section ownership.
-        MemoryUtil.memPutLong(base + 8, geom.key < 0 ? geom.fineMask : geom.uvs.deviceAddress);
-        MemoryUtil.memPutInt(base + 16, geom.triBase[0]);
-        MemoryUtil.memPutInt(base + 20, geom.triBase[1]);
-        MemoryUtil.memPutInt(base + 24, geom.triBase[2]);
-        MemoryUtil.memPutInt(base + 28, geom.triBase[3]);
+        // Macro and recorded-model BLASes only use bucket 1 (base zero). Its unused base lanes
+        // hold the paired ownership metadata in the existing 32-byte generation.
+        if (geom.key < 0) {
+            MemoryUtil.memPutLong(base + 8, geom.fineMask);
+            MemoryUtil.memPutInt(base + 16, geom.handoffStart << 8 | VoxyFineHandoff.tileSeed(geom.sx, geom.sy, geom.sz));
+            MemoryUtil.memPutInt(base + 20, 0);
+            MemoryUtil.memPutInt(base + 24, (int)geom.mixedMask);
+            MemoryUtil.memPutInt(base + 28, (int)(geom.mixedMask >>> 32));
+        } else {
+            MemoryUtil.memPutLong(base + 8, geom.uvs.deviceAddress);
+            MemoryUtil.memPutInt(base + 16, geom.triBase[0]);
+            MemoryUtil.memPutInt(base + 20, geom.triBase[1]);
+            if (geom.triBase[0] == VoxyFineHandoff.RECORDED) {
+                MemoryUtil.memPutInt(base + 24, geom.handoffStart << 8 | VoxyFineHandoff.tileSeed(geom.sx, geom.sy, geom.sz));
+                MemoryUtil.memPutInt(base + 28, VoxyLodTile.bit(geom.sx >> 4, geom.sy >> 4, geom.sz >> 4));
+            } else {
+                MemoryUtil.memPutInt(base + 24, geom.triBase[2]);
+                MemoryUtil.memPutInt(base + 28, geom.triBase[3]);
+            }
+        }
         markDirty(offset, SECTION_ENTRY_BYTES);
     }
 
@@ -211,12 +225,20 @@ final class RtSectionTable {
         final int sz;
         /** Packed section-local RIS light records (possibly empty); flattened at publish. */
         final float[] lights;
-        long fineMask;
+        final boolean recordedModel;
+        final VoxyFineHandoff.LightCells handoffLights;
+        long fineMask, mixedMask;
+        int handoffStart;
         int slot = -1;
         int instanceIndex = -1;
 
         SectionGeom(long key, RtBuffer uvs, RtBuffer material,
                     RtAccel blas, int[] triBase, int sx, int sy, int sz, float[] lights) {
+            this(key, uvs, material, blas, triBase, sx, sy, sz, lights, false);
+        }
+
+        SectionGeom(long key, RtBuffer uvs, RtBuffer material,
+                    RtAccel blas, int[] triBase, int sx, int sy, int sz, float[] lights, boolean recordedModel) {
             this.key = key;
             this.uvs = uvs;
             this.material = material;
@@ -226,6 +248,13 @@ final class RtSectionTable {
             this.sy = sy;
             this.sz = sz;
             this.lights = lights;
+            this.recordedModel = recordedModel;
+            handoffLights = key >= 0 && triBase[0] == VoxyFineHandoff.RECORDED && lights.length != 0
+                    ? new VoxyFineHandoff.LightCells(lights) : null;
+        }
+
+        float[] activeLights() {
+            return handoffLights != null ? handoffLights.records : lights;
         }
 
         void destroy() {

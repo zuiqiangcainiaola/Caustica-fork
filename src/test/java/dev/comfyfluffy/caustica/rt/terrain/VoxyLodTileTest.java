@@ -4,19 +4,78 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VoxyLodTileTest {
-    @Test void towerFineOwnershipChangesOverDistinctPositionsInEitherDirection() {
-        int[] switches = new int[2];
-        int[] windowX = {-27658, -27642};
-        for (int i = 0; i < windowX.length; i++) {
-            int x = windowX[i] >> 4, y = 152 >> 4, z = 36323 >> 4;
-            int cameraZ = 36464; // First native departure request in frame 894.
-            assertTrue(RtTerrain.keepFine(x, y, z, -27681, cameraZ, 8));
-            while (cameraZ < 36529 && RtTerrain.keepFine(x, y, z, -27681, cameraZ, 8)) cameraZ++;
-            assertTrue(cameraZ < 36529);
-            assertTrue(RtTerrain.keepFine(x, y, z, -27681, cameraZ - 1, 8));
-            switches[i] = cameraZ;
+    @Test void towerWindowCellsHaveDistinctIntermediateOwnersInOnePublishedSection() {
+        // Actual pane section from 1c21512 frames 1055/1056.
+        int sx = -27658 >> 4, sy = 152 >> 4, sz = 36323 >> 4;
+        int start = VoxyFineHandoff.startBlocks(8);
+        var states = new java.util.HashSet<Integer>();
+        for (int eyeZ = 36440; eyeZ <= 36530; eyeZ++) {
+            int count = 0;
+            for (int x = sx << 4; x < (sx + 1) << 4; x += 4) {
+                for (int y = sy << 4; y < (sy + 1) << 4; y += 4) {
+                    if (VoxyFineHandoff.owns(x, y, 36323, -27680.5, eyeZ, start)) count++;
+                }
+            }
+            states.add(count);
+            if (count > 0) assertTrue(VoxyFineHandoff.retain(sx, sz, -27681, eyeZ, 8));
         }
-        assertNotEquals(switches[0], switches[1]); // Both used to switch at frame 1090.
+        assertTrue(states.contains(0));
+        assertTrue(states.contains(16));
+        assertTrue(states.size() >= 8);
+        assertTrue(VoxyFineHandoff.owns(-27658, 152, 36323, -27680.5, 36530, 0));
+    }
+
+    @Test void steadyRecordedGeometryOnlyNeedsTraceableBucketsAtTheFineMacroBoundary() {
+        int start = VoxyFineHandoff.startBlocks(8);
+        int sx = -27658 >> 4, sz = 36323 >> 4;
+        int x = (sx << 4) + 8, z = (sz << 4) + 8;
+        assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 127, start, true));
+        assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 131, start, false));
+        assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 128, start, true));
+        assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 132, start, false));
+        assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 191, start, true));
+        assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 192, start, true));
+        assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 160, 0, true));
+    }
+
+    @Test void recordedModelKeepsItsRealMaterialsAndRestoresRayBucketBehavior() {
+        float[] material = new float[4 * 12];
+        for (int i = 0; i < 4; i++) material[i * 12 + 9] = Float.intBitsToFloat(2);
+        var mesh = new RtTerrainMesher.PackedSection(new float[9], new int[12], new float[24],
+                material, new int[]{1, 1, 1, 1}, new int[]{0, 1, 2, 3}, new float[0]);
+        var result = VoxyFineHandoff.recorded(new RtTerrainMesher.CpuSection(mesh, null)).packed();
+        assertSame(mesh.positions(), result.positions());
+        assertSame(mesh.indices(), result.indices());
+        assertSame(mesh.uvs(), result.uvs());
+        assertArrayEquals(new int[]{0, 4, 0, 0}, result.bucketTris());
+        assertArrayEquals(new int[]{VoxyFineHandoff.RECORDED, 0, 0, 0}, result.triBase());
+        for (int i = 0; i < 4; i++)
+            assertEquals(2 | (i << VoxyFineHandoff.BUCKET_SHIFT), Float.floatToRawIntBits(result.material()[i * 12 + 9]));
+    }
+
+    @Test void onlyEmittersFromCurrentlyOwnedTowerCellsReachTheLightSampler() {
+        int stride = RtLightHierarchy.SOURCE_FLOATS_PER_LIGHT;
+        float[] originals = new float[2 * stride];
+        originals[0] = 2;
+        originals[1] = 2;
+        originals[2] = 2;
+        originals[stride] = 14;
+        originals[stride + 1] = 14;
+        originals[stride + 2] = 14;
+        var lights = new VoxyFineHandoff.LightCells(originals);
+        int x = -27658 & ~15, y = 152 & ~15, z = 36323 & ~15;
+        boolean sawOne = false;
+        for (int eyeZ = z + 100; eyeZ < z + 210; eyeZ++) {
+            lights.update(x, y, z, -27681, eyeZ, 144);
+            int expected = 0;
+            if (VoxyFineHandoff.owns(x+2, y+2, z+2, -27681, eyeZ, 144)) expected++;
+            if (VoxyFineHandoff.owns(x+14, y+14, z+14, -27681, eyeZ, 144)) expected++;
+            assertEquals(expected * stride, lights.records.length);
+            sawOne |= expected == 1;
+        }
+        assertTrue(sawOne);
+        assertTrue(lights.update(x, y, z, -27681, z+210, 0));
+        assertSame(originals, lights.records);
     }
 
     @Test void limitedDispatchCapacityServesDeparturesAndReturningFineCoverage() {

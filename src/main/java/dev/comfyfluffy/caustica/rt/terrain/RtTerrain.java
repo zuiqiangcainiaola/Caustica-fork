@@ -199,6 +199,11 @@ public final class RtTerrain {
     private boolean handoffChanged;
     private final LongOpenHashSet departingNative = new LongOpenHashSet();
     private final Long2LongOpenHashMap fineCoverage = new Long2LongOpenHashMap();
+    private final LongOpenHashSet recordedEmpty = new LongOpenHashSet();
+    private final Long2LongOpenHashMap mixedCoverage = new Long2LongOpenHashMap();
+    private int handoffStart;
+    private final LongOpenHashSet mixedLightSections = new LongOpenHashSet();
+    private int handoffEyeX, handoffEyeZ;
     private final LongOpenHashSet dirtyCoverage = new LongOpenHashSet();
     private LongSet lastRecorded;
     private int lodCenterX, lodCenterZ, lodRadius;
@@ -488,6 +493,19 @@ public final class RtTerrain {
         if (level == null || mc.player == null) {
             return;
         }
+        if (voxy != null) {
+            var eye = mc.gameRenderer.mainCamera().position();
+            int x = (int)Math.floor(eye.x), z = (int)Math.floor(eye.z);
+            if (x != handoffEyeX || z != handoffEyeZ) {
+                handoffEyeX = x;
+                handoffEyeZ = z;
+                for (var it = mixedLightSections.iterator(); it.hasNext();) {
+                    var geom = resident.get(it.nextLong());
+                    if (geom == null || geom.handoffLights == null || geom.handoffStart == 0) it.remove();
+                    else refreshHandoffLights(geom);
+                }
+            }
+        }
         if (reextract.isEmpty() && missing.isEmpty() && lodRefresh.isEmpty()
                 && completedBuilds.isEmpty()
                 && !lightGrid.hasCompletions()
@@ -575,6 +593,7 @@ public final class RtTerrain {
 
     private void syncVoxyWindow(ClientChunkCache chunks, int bx, int bz, int near, int loY, int hiY) {
         int cx = bx >> 4, cz = bz >> 4;
+        handoffStart = VoxyFineHandoff.startBlocks(near);
         int radius = Math.max(near, Math.min(near + 4, lodRadius));
         boolean updateApron = !windowValid || handoffChanged || bx != fineWindowX || bz != fineWindowZ;
         fineWindowX = bx;
@@ -616,19 +635,29 @@ public final class RtTerrain {
                 }
                 boolean added = desiredColumns.add(column);
                 int ring = Math.max(Math.abs(x - cx), Math.abs(z - cz));
-                boolean wasOuter = Math.max(Math.abs(x - windowPcx), Math.abs(z - windowPcz)) > near;
-                if (!added && !changed && (ring <= near ? !wasOuter : !updateApron)) continue;
+                int previousRing = Math.max(Math.abs(x - windowPcx), Math.abs(z - windowPcz));
+                boolean enteredNear = ring <= near && previousRing > near;
+                boolean checkApron = !fine && updateApron && Math.max(ring, previousRing) >= near - 1;
+                if (!added && !changed && !enteredNear && !checkApron) continue;
                 for (int y = loY; y <= hiY; y++) {
                     long key = sectionKey(x, y, z);
                     if (changed && !fine && (resident.containsKey(key) || empty.contains(key))) departingNative.add(key);
                     if (changed && fine) departingNative.remove(key);
-                    if (ring > near && !keepFine(x, y, z, bx, bz, near)
+                    if (ring > near && !VoxyFineHandoff.retain(x, z, bx, bz, near)
                             && macroReady(VoxyLodTile.key(x, y, z)) && !waitingForFine(key)) {
                         if (desired.contains(key)) removeDesiredSection(key, removed);
                     } else if (desired.add(key)) {
                         enqueueMissingIfNeeded(key);
                     } else if (changed) {
                         handleDirtySection(key, NO_DIRTY_GROUP);
+                    } else if (!fine) {
+                        var g = resident.get(key);
+                        if (g != null && g.recordedModel && !inFlight.containsKey(key) && !queuedReextract.contains(key)) {
+                            boolean mixed = g.triBase[0] == VoxyFineHandoff.RECORDED;
+                            if (mixed != needsMixedLayout(x, y, z, mixed)) handleDirtySection(key, NO_DIRTY_GROUP);
+                        } else if (recordedEmpty.contains(key) && !departingNative.contains(key)) {
+                            coverFine(key, true, needsMixedLayout(x, y, z, false));
+                        }
                     }
                 }
             }
@@ -648,13 +677,6 @@ public final class RtTerrain {
                 handleDirtySection(key, NO_DIRTY_GROUP);
             }
         }
-    }
-
-    // Each 16-block section hands back its bit at a distinct distance within the recorded apron.
-    static boolean keepFine(int sx, int sy, int sz, int bx, int bz, int near) {
-        int distance = Math.max(Math.abs((sx << 4) + 8 - bx), Math.abs((sz << 4) + 8 - bz));
-        int end = (near + 1) * 16 + (48 * VoxyLodTile.solidThreshold(sx, sy, sz) >> 8);
-        return distance <= end;
     }
 
     private boolean macroReady(long tile) {
@@ -701,7 +723,10 @@ public final class RtTerrain {
             retryVoxyCoverage.remove(key);
             empty.remove(key);
             var old = resident.remove(key);
-            if (old != null) removed.add(old);
+            if (old != null) {
+                setHandoffSourceReady(key, false);
+                removed.add(old);
+            }
         }
         for (long key : recorded) {
             var previous = lodTiles.get(key);
@@ -754,20 +779,67 @@ public final class RtTerrain {
         return count;
     }
 
-    private void coverFine(long key, boolean covered) {
+    private void coverFine(long key, boolean covered, boolean mixed) {
         if (voxy == null) return;
         if (key < 0) {
             if (!resident.containsKey(key)) handoffChanged = true;
             return;
         }
         if (departingNative.remove(key)) handoffChanged = true;
-        int x=sectionX(key), y=sectionY(key), z=sectionZ(key);
-        long tile=VoxyLodTile.key(x, y, z), bit=1L << VoxyLodTile.bit(x,y,z);
-        long old=fineCoverage.get(tile), next=covered ? old | bit : old & ~bit;
-        if (old == next) return;
-        if (next == 0) fineCoverage.remove(tile);
-        else fineCoverage.put(tile,next);
-        if (resident.containsKey(tile)) dirtyCoverage.add(tile);
+        int x = sectionX(key), y = sectionY(key), z = sectionZ(key);
+        long tile = VoxyLodTile.key(x, y, z), bit = 1L << VoxyLodTile.bit(x, y, z);
+        boolean fullChanged = setCoverageBit(fineCoverage, tile, bit, covered && !mixed);
+        boolean mixedChanged = setCoverageBit(mixedCoverage, tile, bit, covered && mixed);
+        if ((fullChanged || mixedChanged) && resident.containsKey(tile)) dirtyCoverage.add(tile);
+    }
+
+    private boolean needsMixedLayout(int x, int y, int z, boolean alreadyMixed) {
+        var partner = resident.get(VoxyLodTile.key(x, y, z));
+        return partner != null && VoxyFineHandoff.needsMixedLayout(x, z, handoffEyeX, handoffEyeZ,
+                partner.handoffStart, alreadyMixed);
+    }
+
+    private void coverEmpty(long key, boolean recorded) {
+        if (recorded && key >= 0) recordedEmpty.add(key);
+        else recordedEmpty.remove(key);
+        coverFine(key, true, recorded && key >= 0 && needsMixedLayout(sectionX(key), sectionY(key), sectionZ(key), false));
+    }
+
+    private void updateMacroMasks(SectionGeom g) {
+        long recorded = mixedCoverage.get(g.key);
+        g.mixedMask = g.handoffStart != 0 ? recorded : 0;
+        g.fineMask = fineCoverage.get(g.key) | (g.handoffStart == 0 ? recorded : 0);
+    }
+
+    private static boolean setCoverageBit(Long2LongOpenHashMap masks, long key, long bit, boolean set) {
+        long old = masks.get(key), next = set ? old | bit : old & ~bit;
+        if (old == next) return false;
+        if (next == 0) masks.remove(key);
+        else masks.put(key, next);
+        return true;
+    }
+
+    // The fine BLAS must trace every cell while its macro partner is unavailable. Patch both
+    // tables in one write generation when that partner is first published or removed.
+    private void setHandoffSourceReady(long tile, boolean ready) {
+        handoffChanged = true;
+        long bits = mixedCoverage.get(tile);
+        while (bits != 0) {
+            int i = Long.numberOfTrailingZeros(bits);
+            bits &= bits - 1;
+            long key = sectionKey(sectionX(tile) + (i & 3), sectionY(tile) + (i >>> 4),
+                    sectionZ(tile) + ((i >>> 2) & 3));
+            SectionGeom g = resident.get(key);
+            if (g != null && g.triBase[0] == VoxyFineHandoff.RECORDED) {
+                g.handoffStart = ready ? handoffStart : 0;
+                if (g.handoffLights != null) {
+                    if (ready) mixedLightSections.add(key);
+                    else mixedLightSections.remove(key);
+                    refreshHandoffLights(g);
+                }
+                dirtyCoverage.add(key);
+            }
+        }
     }
 
     private boolean usesVoxy(int sx, int sz) {
@@ -899,7 +971,8 @@ public final class RtTerrain {
     private void removeDesiredSection(long key, List<SectionGeom> removed) {
         snapshots.invalidate(key);
         desired.remove(key);
-        coverFine(key, false);
+        recordedEmpty.remove(key);
+        coverFine(key, false, false);
         retryVoxyCoverage.remove(key);
         clearQueuedWork(key, true);
         invalidateInFlight(key);
@@ -1390,6 +1463,9 @@ public final class RtTerrain {
         SectionTask task = new SectionTask(key, token, sx << 4, sy << 4, sz << 4, dirtyGroup,
                 terrainEpoch, materialSnapshot.epoch(), far != null);
         task.lodPlan = tile;
+        var previous = resident.get(key);
+        boolean useMixed = far != null && tile == null && needsMixedLayout(sx, sy, sz,
+                previous != null && previous.triBase[0] == VoxyFineHandoff.RECORDED);
         beginActiveTask();
         try {
             RtWorkerPool.INSTANCE.submit(() -> {
@@ -1401,7 +1477,11 @@ public final class RtTerrain {
                     CpuSection cpu;
                     if (far != null) {
                         cpu = tile == null ? far.mesh(sx, sy, sz, materialSnapshot.waterId(),
-                                recorded -> buildModelSection(recorded, dispatch, materialSnapshot, sx, sy, sz))
+                                recorded -> {
+                                    task.recordedModel = true;
+                                    var model = buildModelSection(recorded, dispatch, materialSnapshot, sx, sy, sz);
+                                    return useMixed ? VoxyFineHandoff.recorded(model) : model;
+                                })
                                 : far.meshTile(sx, sy, sz, tile, faceMaterials);
                         task.missingVoxyData = cpu == VoxyTerrain.MISSING;
                     } else {
@@ -1417,7 +1497,7 @@ public final class RtTerrain {
                     } else {
                         PreparedSection prepared = RtSectionBuilder.prepare(dispatch.ctx(), packed,
                                 cpu.opacityMicromap(), CausticaConfig.Rt.Terrain.BLAS_COMPACTION.value(),
-                                task.key, task.sox, task.soy, task.soz);
+                                task.key, task.sox, task.soy, task.soz, task.recordedModel);
                         if (!isTaskCurrent(task)) {
                             destroyPreparedSection(prepared);
                             completeTask(task, null, null, null);
@@ -1656,6 +1736,7 @@ public final class RtTerrain {
                         group.restoreEmptyKeys.add(task.key);
                     }
                     group.emptyKeys.add(task.key);
+                    if (task.voxy && task.key >= 0) group.recordedEmptyKeys.add(task.key);
                 } else {
                     empty.remove(task.key);
                     group.prepared.add(built);
@@ -1671,7 +1752,8 @@ public final class RtTerrain {
                         removed.add(prev);
                     }
                     empty.add(task.key);
-                    coverFine(task.key, true);
+                    coverEmpty(task.key, task.voxy);
+                    if (task.key < 0 && prev != null) setHandoffSourceReady(task.key, false);
                     remaining--;
                 } else {
                     empty.remove(task.key);
@@ -1699,7 +1781,7 @@ public final class RtTerrain {
         for (LongIterator it = group.emptyKeys.iterator(); it.hasNext(); ) {
             long key = it.nextLong();
             empty.add(key);
-            coverFine(key,true);
+            coverEmpty(key, group.recordedEmptyKeys.contains(key));
         }
     }
 
@@ -1766,6 +1848,7 @@ public final class RtTerrain {
         final ArrayList<PreparedSection> prepared = new ArrayList<>();
         final ArrayList<SectionGeom> removed = new ArrayList<>();
         final LongArrayList emptyKeys = new LongArrayList();
+        final LongOpenHashSet recordedEmptyKeys = new LongOpenHashSet();
         final LongArrayList restoreEmptyKeys = new LongArrayList();
         int remaining;
 
@@ -1787,6 +1870,7 @@ public final class RtTerrain {
         final long terrainEpoch;
         final long materialEpoch;
         final boolean voxy;
+        boolean recordedModel;
         boolean missingVoxyData;
         VoxyLodTile lodPlan;
         SectionTask(long key, long token, int sox, int soy, int soz, long dirtyGroup,
@@ -1842,17 +1926,36 @@ public final class RtTerrain {
 
         for (PreparedSection ps : prepared) {
             SectionGeom g = new SectionGeom(ps.key(), ps.uvs(), ps.material(),
-                    ps.blas().accel, ps.triBase(), ps.sx(), ps.sy(), ps.sz(), ps.lights());
+                    ps.blas().accel, ps.triBase(), ps.sx(), ps.sy(), ps.sz(), ps.lights(), ps.recordedModel());
             if (!desired.contains(ps.key())) {
                 // Left the window while its batched BLAS build was in flight (window sync keeps running
                 // during builds). Never published — retire the fresh, unreferenced geometry.
                 ctx.gpuExecutor().retireUnpublished(g::destroy);
                 continue;
             }
-            coverFine(ps.key(),true);
-            if (ps.key() < 0) g.fineMask = fineCoverage.get(ps.key());
+            boolean mixed = g.recordedModel && g.triBase[0] == VoxyFineHandoff.RECORDED;
+            if (ps.key() >= 0) recordedEmpty.remove(ps.key());
+            if (g.recordedModel) handoffChanged = true;
+            coverFine(ps.key(), true, mixed);
             SectionGeom prev = resident.get(ps.key());
-            boolean sectionLightsChanged = !sameLightRecords(prev != null ? prev.lights : null, g.lights);
+            if (ps.key() < 0) {
+                var plan = builtLodPlans.get(ps.key());
+                // A clipped tile cannot provide a replacement on the outside of its circular edge.
+                g.handoffStart = plan != null && plan.radius() == 0 ? handoffStart : 0;
+                updateMacroMasks(g);
+                if ((prev != null && prev.handoffStart != 0) != (g.handoffStart != 0))
+                    setHandoffSourceReady(ps.key(), g.handoffStart != 0);
+            } else if (mixed) {
+                var partner = resident.get(VoxyLodTile.key(g.sx >> 4, g.sy >> 4, g.sz >> 4));
+                g.handoffStart = partner != null ? partner.handoffStart : 0;
+            }
+            if (g.handoffLights != null && g.handoffStart != 0) {
+                mixedLightSections.add(ps.key());
+                g.handoffLights.update(g.sx, g.sy, g.sz, handoffEyeX, handoffEyeZ, g.handoffStart);
+            } else {
+                mixedLightSections.remove(ps.key());
+            }
+            boolean sectionLightsChanged = !sameLightRecords(prev != null ? prev.activeLights() : null, g.activeLights());
             lightsChanged |= sectionLightsChanged;
             if (prev != null && prev.slot >= 0) {
                 g.slot = prev.slot;
@@ -1872,11 +1975,18 @@ public final class RtTerrain {
             }
             if (sectionLightsChanged || prev == null) updateLightSection(g);
             published.add(ps.key());
+            // Movement during a build can carry a recorded section past either edge of the apron.
+            // Settle it back into the current layout even if the camera has already stopped.
+            int sx = g.sx >> 4, sz = g.sz >> 4;
+            if (g.recordedModel && usesVoxy(sx, sz) && mixed != needsMixedLayout(sx, g.sy >> 4, sz, mixed)
+                    && !inFlight.containsKey(ps.key()) && !queuedReextract.contains(ps.key())) {
+                handleDirtySection(ps.key(), NO_DIRTY_GROUP);
+            }
         }
         for (long key : dirtyCoverage) {
             var g = resident.get(key);
             if (g != null) {
-                g.fineMask = fineCoverage.get(key);
+                if (key < 0) updateMacroMasks(g);
                 table.write(g);
             }
         }
@@ -1946,13 +2056,21 @@ public final class RtTerrain {
         return Arrays.equals(previous, current);
     }
 
+    private void refreshHandoffLights(SectionGeom g) {
+        if (g.handoffLights.update(g.sx, g.sy, g.sz, handoffEyeX, handoffEyeZ, g.handoffStart)) {
+            updateLightSection(g);
+            markLightHierarchyDirty();
+        }
+    }
+
     private void updateLightSection(SectionGeom g) {
-        if (!hasLights(g.lights)) {
+        float[] records = g.activeLights();
+        if (!hasLights(records)) {
             lightSections.remove(g.slot);
             return;
         }
         lightSections.put(g.slot, new RtLightHierarchy.SectionInput(g.slot,
-                g.sx >> 4, g.sy >> 4, g.sz >> 4, g.lights));
+                g.sx >> 4, g.sy >> 4, g.sz >> 4, records));
     }
 
     private void markLightHierarchyDirty() {
@@ -2025,6 +2143,9 @@ public final class RtTerrain {
         lodRefresh.clear();
         builtLodPlans.clear();
         fineCoverage.clear();
+        mixedCoverage.clear();
+        recordedEmpty.clear();
+        mixedLightSections.clear();
         departingNative.clear();
         dirtyCoverage.clear();
         reportedVoxyGeometry = false;
