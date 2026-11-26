@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 from types import SimpleNamespace
@@ -10,9 +11,9 @@ from types import SimpleNamespace
 from pair import comparison
 
 ARCHIVE = Path('D:/biancheng/game/Caustica-fork')
-A_WORK = Path('C:/Users/13099/.codex/worktrees/67a9/Caustica-fork/build/voxy-performance')
+A_WORK = Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance')
 FROZEN = ARCHIVE/'build/voxy-integration/OSHACRA-performance-a1.zip'
-ROOT = ARCHIVE/'build/voxy-visuals-b'
+ROOT = Path('D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b')
 JAVA = Path('C:/Program Files/Java/jdk-25.0.2/bin/java.exe')
 BASELINE = ARCHIVE/'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/performance'
 
@@ -37,9 +38,10 @@ def main():
     p.add_argument('action',choices=('prepare','capture'))
     p.add_argument('revision')
     p.add_argument('radius',type=int,choices=(48,128,256),nargs='+')
-    p.add_argument('--output',type=Path,default=Path('build/voxy-visuals/pairs'))
+    p.add_argument('--jar',type=Path)
+    p.add_argument('--output',type=Path,default=Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/pairs'))
     a = p.parse_args()
-    jar = ARCHIVE/f'build/voxy-integration/caustica-{a.revision}.jar'
+    jar = a.jar or ARCHIVE/f'build/voxy-integration/caustica-{a.revision}.jar'
     for radius in a.radius:
         instance = ROOT/f'a1-{a.revision}-observer-{radius}'
         if a.action=='prepare' and not instance.exists():
@@ -51,8 +53,9 @@ def main():
             continue
         log = instance/'visual-capture.log'
         with log.open('xb') as stream:
-            subprocess.run([JAVA,'@launch.args'],cwd=instance,stdout=stream,stderr=subprocess.STDOUT,
-                           creationflags=subprocess.CREATE_NO_WINDOW,check=True)
+            subprocess.run([JAVA,f'-Djava.io.tmpdir={instance}', '@launch.args'],cwd=instance,stdout=stream,stderr=subprocess.STDOUT,
+                           creationflags=subprocess.CREATE_NO_WINDOW,check=True,
+                           env={**os.environ,'TMP':str(instance),'TEMP':str(instance)})
         text = log.read_text(errors='replace')
         if not all(s in text for s in ('IMAGE 3',' END elapsed=', 'pos=(-29120.0, 166.0, 36416.0)')):
             raise ValueError(f'Check the camera and the 30 s capture in {log}')
