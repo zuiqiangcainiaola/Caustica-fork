@@ -25,23 +25,47 @@ public class Flight implements ClientModInitializer {
         } catch(IllegalAccessException ex){throw new IllegalStateException(ex);}
     }
     private static Object read(Object target,String name){return read(target,target.getClass(),name);}
+    private static final ThreadLocal<int[]> workerBuckets = new ThreadLocal<>();
+    private static final Map<Object,int[]> originalByBuffer = Collections.synchronizedMap(new WeakHashMap<>());
+    public static void originalBuckets(Object cpu) {
+        Object mesh = read(cpu,"packed");
+        if (mesh == null) workerBuckets.remove();
+        else workerBuckets.set((int[])read(mesh,"bucketTris"));
+    }
     public static void upload(Object task,Object prepared){
         long key=(long)read(task,"key");
         Object source=key<0?workerPlan.get():(boolean)read(task,"voxy")?"voxy-fine":"native";
-        if(source!=null)sources.put(read(prepared,"material"),source);
+        Object buffer = read(prepared,"material");
+        if(source!=null)sources.put(buffer,source);
+        int[] buckets = workerBuckets.get();
+        if(buckets != null && ((int[])read(prepared,"triBase"))[0] == -1) originalByBuffer.put(buffer,buckets);
+        workerBuckets.remove();
         workerPlan.remove();
     }
     private static long key(int x,int y,int z) {
         return (x&0x3ffffffL)|((z&0x3ffffffL)<<26)|((y&0x7ffL)<<52);
     }
-    private static String owner(Object terrain,int[] p){
+    private static java.lang.reflect.Method ownsCell;
+
+    private static boolean owns(int[] p, double eyeX, double eyeZ, Object geom) {
+        try {
+            return (boolean)ownsCell.invoke(null, p[0], p[1], p[2], eyeX, eyeZ, (int)read(geom,"handoffStart"));
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static String owner(Object terrain,int[] p,double eyeX,double eyeZ){
         int x=p[0]>>4,y=p[1]>>4,z=p[2]>>4;
         var map=(Map<?,?>)read(terrain,"resident");
         Object geom=map.get(key(x,y,z));
+        if(geom!=null && ownsCell!=null && ((int[])read(geom,"triBase"))[0]==-1 && !owns(p,eyeX,eyeZ,geom)) geom=null;
         if(geom==null){
             geom=map.get(Long.MIN_VALUE|key(x&~3,y&~3,z&~3));
             if(geom==null)return "missing";
-            if(((long)read(geom,"fineMask")&(1L<<((x&3)+4*(z&3)+16*(y&3))))!=0)return "masked";
+            long bit=1L<<((x&3)+4*(z&3)+16*(y&3));
+            if(((long)read(geom,"fineMask")&bit)!=0)return "masked";
+            if(ownsCell!=null && ((long)read(geom,"mixedMask")&bit)!=0 && owns(p,eyeX,eyeZ,geom))return "masked";
         }
         return describe(sources.getOrDefault(read(geom,"material"),"unknown"),p);
     }
@@ -74,6 +98,89 @@ public class Flight implements ClientModInitializer {
     private static Capture capture;
     private static final long VIDEO_SAMPLE_NS = 50_000_000L;
     private static long nextVideo;
+    private static int lastLayoutLeg;
+    // Non-timed route only. Real published records at the end of each stationary hold.
+    private static void snapshotLayouts(Path dir, double eyeX, double eyeZ) throws IOException {
+        if (ownsCell == null || !name.startsWith("mosaic-near-cell-settle") || leg >= poses.size()
+                || lastLayoutLeg == leg || poses.get(leg).ticks < 60 || tick < poses.get(leg).ticks - 10) return;
+        lastLayoutLeg = leg;
+        var map = (Map<?,?>)read(terrain, "resident");
+        record Totals(long[] values) {
+            Totals() { this(new long[]{0, 0, Long.MAX_VALUE, Long.MIN_VALUE}); }
+            void add(long triangles, int distance) {
+                values[0]++;
+                values[1] += triangles;
+                values[2] = Math.min(values[2], distance);
+                values[3] = Math.max(values[3], distance);
+            }
+        }
+        var totals = new TreeMap<String, Totals>();
+        int start = (int)read(terrain, "handoffStart");
+        var late = new StringBuilder();
+        Set<?> queued = (Set<?>)read(terrain,"queuedReextract");
+        Map<?,?> flying = (Map<?,?>)read(terrain,"inFlight");
+        Set<?> loaded = (Set<?>)read(terrain,"loadedColumns");
+        Set<?> desiredNow = (Set<?>)read(terrain,"desired");
+        Set<?> emptyNow = (Set<?>)read(terrain,"empty");
+        Map<?,?> retries = (Map<?,?>)read(terrain,"retryVoxyCoverage");
+        for (var e : map.entrySet()) {
+            Object g = e.getValue(), material = read(g, "material");
+            boolean macro = (long)e.getKey() < 0;
+            int half = macro ? 32 : 8;
+            int distance = Math.max(Math.abs((int)read(g, "sx") + half - (int)Math.floor(eyeX)),
+                    Math.abs((int)read(g, "sz") + half - (int)Math.floor(eyeZ)));
+            String group;
+            if (macro) {
+                group = (long)read(g,"fineMask") == -1L ? "macro_fully_covered"
+                        : (long)read(g,"mixedMask") != 0 ? "macro_partial_cells" : "macro_other";
+            } else if ((boolean)read(g,"recordedModel")) {
+                if (((int[])read(g,"triBase"))[0] != -1) group = "l0_original_buckets";
+                else if ((int)read(g,"handoffStart") == 0) group = "l0_mixed_waiting_partner";
+                else if (distance < start-16 || distance > start+47) group = "l0_mixed_outside_apron";
+                else group = "l0_mixed_in_apron";
+            } else {
+                group = "voxy-fine".equals(sources.get(material)) ? "coarse_fallback" : "native";
+            }
+            if (group.equals("l0_mixed_outside_apron") || group.equals("l0_mixed_waiting_partner")) {
+                int sx = (int)read(g,"sx")>>4, sy = (int)read(g,"sy")>>4, sz = (int)read(g,"sz")>>4;
+                long tile = Long.MIN_VALUE | key(sx&~3,sy&~3,sz&~3);
+                Object partner = map.get(tile);
+                boolean ready = partner != null && (int)read(partner,"handoffStart") != 0;
+                String partnerState = ready ? "published" : partner != null ? "clipped"
+                        : emptyNow.contains(tile) && !retries.containsKey(tile) ? "known_empty" : "missing";
+                int[] buckets = originalByBuffer.get(material);
+                long triangles = (long)read(material,"size") / 48;
+                if (buckets != null && Arrays.stream(buckets).asLongStream().sum() != triangles)
+                    throw new IllegalStateException("Original buckets disagree with published triangle count");
+                String coverage = !ready || (int)read(g,"handoffStart") == 0 ? "no_partner"
+                        : distance < start-16 ? "all_fine" : "all_macro";
+                late.append(leg).append('\t').append(number).append('\t').append(eyeX).append('\t').append(eyeZ)
+                        .append('\t').append(sx).append('\t').append(sy).append('\t').append(sz)
+                        .append('\t').append(distance).append('\t').append(coverage).append('\t').append(partnerState).append('\t').append(triangles);
+                for (int i=0;i<4;i++) late.append('\t').append(buckets == null ? -1 : buckets[i]);
+                long column=((long)sx<<32)^(sz&0xffffffffL);
+                late.append('\t').append(desiredNow.contains(e.getKey())).append('\t').append(loaded.contains(column))
+                        .append('\t').append(queued.contains(e.getKey())).append('\t').append(flying.containsKey(e.getKey()))
+                        .append('\n');
+            }
+            totals.computeIfAbsent(group, k -> new Totals()).add((long)read(material,"size") / 48, distance);
+        }
+        Path detail = dir.resolve(name+"-outside-sections.tsv");
+        if (!Files.exists(detail)) Files.writeString(detail,
+                "leg\tframe\teye_x\teye_z\tsx\tsy\tsz\tdistance\tcoverage\tpartner\ttriangles\tsolid\tcutout\tglass\twater\tdesired\tnative_column\tqueued_reextract\tin_flight\n",
+                StandardOpenOption.CREATE_NEW);
+        Files.writeString(detail, late, StandardOpenOption.APPEND);
+        Path path = dir.resolve(name+"-layouts.tsv");
+        var rows = new StringBuilder();
+        if (!Files.exists(path)) rows.append("leg\tframe\teye_x\teye_z\tstart\tgroup\tsections\ttriangles\tmin_distance\tmax_distance\n");
+        for (var e : totals.entrySet()) {
+            rows.append(leg).append('\t').append(number).append('\t').append(eyeX).append('\t').append(eyeZ)
+                    .append('\t').append(start).append('\t').append(e.getKey());
+            for (long v : e.getValue().values()) rows.append('\t').append(v);
+            rows.append('\n');
+        }
+        Files.writeString(path, rows, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
     private static long start;
     private static long observedTile;
     private static boolean observeScheduling;
@@ -113,6 +220,11 @@ public class Flight implements ClientModInitializer {
             }
             var rt=Class.forName("dev.comfyfluffy.caustica.rt.terrain.RtTerrain");
             terrain=read(null,rt,"INSTANCE");
+            try {
+                var handoff=Class.forName("dev.comfyfluffy.caustica.rt.terrain.VoxyFineHandoff");
+                ownsCell=handoff.getDeclaredMethod("owns",int.class,int.class,int.class,double.class,double.class,int.class);
+                ownsCell.setAccessible(true);
+            } catch(ClassNotFoundException oldPackage){ownsCell=null;}
             if(observeScheduling){
                 try { var field=rt.getDeclaredField("lodRefresh"); field.setAccessible(true);lodRefresh=(Set<?>)field.get(terrain); }
                 catch(NoSuchFieldException beforeSeparateQueue){lodRefresh=Set.of();}
@@ -122,7 +234,7 @@ public class Flight implements ClientModInitializer {
             if(observeFine)scheduling+="\thandoff_point\tsection_wanted\tnative_wanted\tsection_missing\tsection_reextract\tsection_in_flight";
             log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
-            poses=path;leg=tick=number=0;start=System.nanoTime();nextVideo=start;
+            poses=path;leg=tick=number=0;lastLayoutLeg=-1;start=System.nanoTime();nextVideo=start;
         }
         if(leg>=poses.size()){
             long end=System.nanoTime();
@@ -151,10 +263,11 @@ public class Flight implements ClientModInitializer {
             nextVideo=start+((now-start)/VIDEO_SAMPLE_NS+1)*VIDEO_SAMPLE_NS;
         }
         try{
+            snapshotLayouts(mc.gameDirectory.toPath(),pos.x,pos.z);
             StringBuilder line=new StringBuilder().append(number).append('\t').append(now).append('\t').append(now-start)
                 .append('\t').append(leg).append('\t').append(tick).append('\t').append(pos.x).append('\t').append(pos.y).append('\t').append(pos.z)
                 .append('\t').append(cam.yRot()).append('\t').append(cam.xRot()).append('\t').append(raw);
-            for(int[] p:points)line.append('\t').append(owner(terrain,p));
+            for(int[] p:points)line.append('\t').append(owner(terrain,p,pos.x,pos.z));
             if(observeScheduling){
                 var plans=(Map<?,?>)read(terrain,"lodTiles");
                 var queued=(Set<?>)read(terrain,"queuedReextract");

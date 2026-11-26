@@ -48,12 +48,12 @@ def run(version, profile, mode, take, first, last):
     folder = ROOT / version
     receipt = json.loads((folder / "inputs.json").read_text())
     client = folder / f"{profile}-{mode}"
-    validate_client(client, client, profile, mode, receipt["sha256"])
+    validate_client(client, client, profile, mode, receipt["sha256"], receipt["flight_probe_sha256"])
     if any((client / name).exists() for name in ("queue.txt", "flight.txt")):
         raise RuntimeError(f"Pending command from an earlier session: {client}")
     queue = folder / "queue" / profile
     paths = [queue / s for s in json.loads((queue / "order.json").read_text())]
-    if profile == "light":
+    if profile == "light" and not any(p.name == "21-coast-reflection-raw.flight" for p in paths):
         paths.append(Path(__file__).with_name("21-coast-reflection-raw.flight"))
     names = [p.stem.split("-", 1)[1] for p in paths]
     steps = paths[names.index(first) if first else 0:names.index(last)+1 if last else None]
@@ -83,9 +83,9 @@ def run(version, profile, mode, take, first, last):
                         with tempfile.TemporaryDirectory() as tmp:
                             replay = Path(tmp) / (step.stem + ".flight")
                             replay.write_bytes(step.read_bytes())
-                            suite.execute_step(client, profile, replay, proc, log, suffix)
+                            suite.execute_step(client, profile, replay, proc, log, suffix, 48)
                     else:
-                        suite.execute_step(client, profile, step, proc, log, suffix)
+                        suite.execute_step(client, profile, step, proc, log, suffix, 48)
         finally:
             if proc.poll() is None:
                 suite.wait_for(lambda: not (client / "queue.txt").exists(), proc, 30, "command consumption")

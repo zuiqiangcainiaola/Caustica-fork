@@ -34,8 +34,11 @@ def review(folder, mode, take, motion_takes, encode):
         for setting in (("off", "48") if site == "inner" else ("off", "20", "48")):
             shot = (off if setting == "off" else light) / "screenshots" / f"{site}-sun-{setting}-{take}.png"
             print(shot.name, representative_shadow(shot))
-    for site in ("coast", "sun", "wall", "coast-reflection"):
-        for kind in (("raw",) if site == "coast-reflection" else ("pass", "raw")):
+    sites = ["coast", "sun", "wall", "coast-reflection"]
+    if json.loads((folder / "inputs.json").read_text()).get("cell_handoff"):
+        sites.append("coast-cells")
+    for site in sites:
+        for kind in (("raw",) if site in ("coast-reflection", "coast-cells") else ("pass", "raw")):
             name = f"{site}-{kind}-{motion_takes.get(site, take)}"
             capture = json.loads((light / f"{name}.capture.json").read_text())
             print(name, capture)
@@ -67,7 +70,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version) or not re.fullmatch("[a-zA-Z0-9-]+", args.take):
         parser.error("Use the prepared revision and recorded take label")
-    if not all(re.fullmatch(r"(coast|sun|wall|coast-reflection)=[A-Za-z0-9-]+", pair) for pair in args.motion_take):
+    if not all(re.fullmatch(r"(coast|sun|wall|coast-reflection|coast-cells)=[A-Za-z0-9-]+", pair) for pair in args.motion_take):
         parser.error("Use SITE=TAKE for each resumed route")
     folder = ROOT / args.version
     if args.encode:
