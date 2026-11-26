@@ -143,7 +143,8 @@ final class VoxySurface {
                     if ((cells[i] >>> 24) != 255) continue;
                     if (shape != null && shape.uniformGrid && x >= 0 && x < size && y >= 0 && y < size && z >= 0 && z < size
                             && cells[i - 1] != 0 && cells[i + 1] != 0 && cells[i - stride[1]] != 0
-                            && cells[i + stride[1]] != 0 && cells[i - stride[2]] != 0 && cells[i + stride[2]] != 0) {
+                            && cells[i + stride[1]] != 0 && cells[i - stride[2]] != 0 && cells[i + stride[2]] != 0
+                            && shape.canSkipInterior(x, y, z)) {
                         occupied[i] = full;
                         continue;
                     }

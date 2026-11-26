@@ -6,19 +6,30 @@ import java.util.function.LongPredicate;
 /** Recorded occupancy inside the exposed solid cells of a macro tile. */
 final class VoxyMacroShape {
     interface Cells { int get(int lod, int x, int y, int z); }
-    private static final byte NO_SOLID = -1, FULL = 1, EXPOSED = 2;
+    private static final byte NO_SOLID = -1, FULL = 1, EXPOSED = 2, WET = 3;
     private final int ox, oy, oz, scale, pitch;
     private final short[] phases;
     private final int columns;
     private final Cells cells;
     private final VoxyMacroFaces.Voxels voxels;
     private final LongPredicate isAir;
+    interface WindowSections { boolean contains(int x, int y, int z); }
+    private final WindowSections windows;
+    private final byte[] paneSections;
     private final Int2ByteOpenHashMap parents = new Int2ByteOpenHashMap();
     private final long[] stamps = new long[3];
     final boolean uniformGrid;
 
     VoxyMacroShape(int ox, int oy, int oz, int scale, int pitch, VoxyLodTile plan,
                    Cells cells, VoxyMacroFaces.Voxels voxels, LongPredicate isAir) {
+        this(ox, oy, oz, scale, pitch, plan, cells, voxels, isAir, null);
+    }
+
+    VoxyMacroShape(int ox, int oy, int oz, int scale, int pitch, VoxyLodTile plan,
+                   Cells cells, VoxyMacroFaces.Voxels voxels, LongPredicate isAir, WindowSections windows) {
+        this.windows = windows;
+        // A 64-block tile and its halo span at most six aligned 16-block sections per axis.
+        paneSections = pitch == 1 && windows != null ? new byte[512] : null;
         this.ox = ox;
         this.oy = oy;
         this.oz = oz;
@@ -63,11 +74,18 @@ final class VoxyMacroShape {
         int bx = ox + dx, by = oy + y * scale, bz = oz + dz;
         byte a = parent(fine, bx, by, bz);
         byte b = fraction == 0 ? a : parent(fine + 1, bx, by, bz);
-        if (a != EXPOSED && b != EXPOSED) return full;
+
         // One spatial subdivision in the L1..L3 shells; L4 can retain a 4-block
         // roof or island ridge without imposing 1-block facade geometry on nearby tiles.
         int detail = Math.min(2, fine - 1);
-        int width = Math.min(scale, Math.max(pitch, 1 << detail));
+        boolean window = paneSections != null && (fine == 2 || (fine == 1 && fraction != 0))
+                && paneSection(bx, by, bz);
+        // Recessed glass can sit behind a balcony. An L2 parent just inside the shell
+        // can be fully surrounded even where its L1 children open onto that balcony.
+        byte l2 = fine == 2 ? a : b;
+        boolean recessed = window && l2 == FULL && nearExposedParent(bx, by, bz);
+        if (!recessed && a != EXPOSED && b != EXPOSED) return full;
+        int width = window ? pitch : Math.min(scale, Math.max(pitch, 1 << detail));
         int n = scale / pitch;
         long stamp = stamps[Integer.numberOfTrailingZeros(width / pitch)], bits = full;
         for (int cy = 0; cy < scale; cy += width) {
@@ -80,13 +98,37 @@ final class VoxyMacroShape {
                         if (a == NO_SOLID || fraction >= VoxyLodTile.solidThreshold((bx + cx) >> detail, (by + cy) >> detail, (bz + cz) >> detail))
                             lod++;
                     }
-                    if ((lod == fine ? a : b) != EXPOSED) continue;
-                    if (empty(lod, bx + cx, by + cy, bz + cz))
+                    byte selected = lod == fine ? a : b;
+                    byte child = recessed && lod == 2 && selected == FULL ? parent(1, bx + cx, by + cy, bz + cz) : FULL;
+                    boolean coveredWindow = child == EXPOSED || child == NO_SOLID;
+                    if (selected != EXPOSED && !coveredWindow) continue;
+                    long block = window && lod == 2 ? voxels.get(0, bx + cx, by + cy, bz + cz) : -1L;
+                    if (block == -1L && coveredWindow) continue;
+                    if (block != -1L ? isAir.test(block) : empty(lod, bx + cx, by + cy, bz + cz))
                         bits &= ~(stamp << ((cx + n * (cz + n * cy)) / pitch));
                 }
             }
         }
         return bits;
+    }
+
+    private boolean nearExposedParent(int x, int y, int z) {
+        return parent(2, x - 4, y, z) == EXPOSED || parent(2, x + 4, y, z) == EXPOSED
+                || parent(2, x, y, z - 4) == EXPOSED || parent(2, x, y, z + 4) == EXPOSED
+                || parent(2, x, y - 4, z) == EXPOSED || parent(2, x, y + 4, z) == EXPOSED;
+    }
+
+    boolean canSkipInterior(int x, int y, int z) {
+        return paneSections == null || phase(x, z) != 256
+                || !paneSection(ox + x * scale, oy + y * scale, oz + z * scale);
+    }
+
+    private boolean paneSection(int x, int y, int z) {
+        int slot = ((x >> 4) & 7) | (((z >> 4) & 7) << 3) | (((y >> 4) & 7) << 6);
+        if (paneSections[slot] == 0) {
+            paneSections[slot] = (byte)(windows.contains(x, y, z) ? 1 : -1);
+        }
+        return paneSections[slot] > 0;
     }
 
     private boolean empty(int parentLod, int x, int y, int z) {
@@ -130,7 +172,7 @@ final class VoxyMacroShape {
                 int neighbor = cells.get(lod, axis == 0 ? x + sign : x,
                         axis == 1 ? y + sign : y, axis == 2 ? z + sign : z);
                 // Preserve the selected shore/bed and the water geometry it seals.
-                if ((neighbor >>> 24) != 0 && VoxySurface.isWater(neighbor)) return FULL;
+                if ((neighbor >>> 24) != 0 && VoxySurface.isWater(neighbor)) return WET;
                 exposed |= neighbor == 0;
             }
         }
