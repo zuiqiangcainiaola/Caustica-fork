@@ -114,6 +114,13 @@ class VoxyMacroFacesTest {
         int[] solidTris = new int[6];
         int waterTops = 0;
         assertEquals(1, packed.uvs().length);
+        record Position(float x, float y, float z) {}
+        var positions = packed.positions();
+        var unique = new java.util.HashSet<Position>();
+        for (int i = 0; i < positions.length; i += 3)
+            assertTrue(unique.add(new Position(positions[i], positions[i + 1], positions[i + 2])));
+        assertTrue(positions.length / 3 < packed.indices().length / 6 * 4);
+
         var mat = packed.material();
         for (int tri = 0; tri < packed.indices().length / 3; tri++) {
             int i = 12 * tri;

@@ -2,6 +2,7 @@ package dev.comfyfluffy.caustica.rt.terrain;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
 
 /** Greedy quads in section-local coordinates. Zero is air, solids have an opaque alpha byte, and water carries its height in ninths of a block. */
@@ -14,6 +15,15 @@ final class VoxySurface {
     private final boolean coverageMask;
     private final int waterMaterial;
     private boolean emitsWater;
+    private int[][] positionRows;
+    private int rowWidth, pitchShift;
+    private Long2IntOpenHashMap waterPositions;
+
+    private void sharePositions(int span, int pitch) {
+        pitchShift = Integer.numberOfTrailingZeros(pitch);
+        rowWidth = (span >> pitchShift) + 1;
+        positionRows = new int[(span + 1) * rowWidth][];
+    }
 
     private VoxySurface(int scale, boolean coverageMask, int waterMaterial) {
         this.scale = scale;
@@ -66,6 +76,7 @@ final class VoxySurface {
         }
         if (!hasSolids && !hasWater) return null;
         var result = new VoxySurface(scale, coverageMask, waterMaterial);
+        if (solids != null) result.sharePositions(size * scale, solids.pitch());
         int[] stride = {1, plane, side};
         if (solids != null && hasSolids) result.emitMacroSolids(cells, size, stride, solids, shape);
         if (hasWater || solids == null) result.emitCells(cells, size, stride, solids == null);
@@ -214,7 +225,6 @@ final class VoxySurface {
             }
             for (int row = 0; row < height; row++)
                 Arrays.fill(mask, i + row * size, i + row * size + width, 0);
-            int base = vertices.size() / 3;
             int d = sign > 0 ? start + depth : start;
             boolean water = isWater(color);
             emitsWater |= water;
@@ -229,13 +239,12 @@ final class VoxySurface {
             int solidMaterial = water ? 0 : (int)(face >>> 32);
             int materialId = water ? waterMaterial : Math.max(0, solidMaterial - 1);
             int flags = 4 | (water ? 8 : 0) | (coverageMask ? 16 : 0) | (solidMaterial != 0 ? 32 : 0);
-            vertex(axis, d, u, v, bottomY, topY, lift, drop);
-            vertex(axis, d, u + width, v, bottomY, topY, lift, drop);
-            vertex(axis, d, u + width, v + height, bottomY, topY, lift, drop);
-            vertex(axis, d, u, v + height, bottomY, topY, lift, drop);
-            int b = sign > 0 ? 1 : 3, c = 4 - b;
-            indices.add(base); indices.add(base + b); indices.add(base + 2);
-            indices.add(base); indices.add(base + 2); indices.add(base + c);
+            int a = vertex(axis, d, u, v, bottomY, topY, lift, drop);
+            int b = vertex(axis, d, u + width, v, bottomY, topY, lift, drop);
+            int c = vertex(axis, d, u + width, v + height, bottomY, topY, lift, drop);
+            int e = vertex(axis, d, u, v + height, bottomY, topY, lift, drop);
+            indices.add(a); indices.add(sign > 0 ? b : e); indices.add(c);
+            indices.add(a); indices.add(c); indices.add(sign > 0 ? e : b);
             for (int tri = 0; tri < 2; tri++) {
                 for (int n = 0; n < 3; n++) material.add(n == axis ? sign : 0);
                 material.add(0);
@@ -251,10 +260,33 @@ final class VoxySurface {
         }
     }
 
-    private void vertex(int axis, int d, int u, int v, int bottomY, int topY, float lift, float drop) {
+    private int vertex(int axis, int d, int u, int v, int bottomY, int topY, float lift, float drop) {
         int y = axis == 0 ? u : axis == 1 ? d : v;
-        vertices.add(axis == 0 ? d : axis == 1 ? v : u);
-        vertices.add(y + (y == bottomY ? lift : y == topY ? -drop : 0));
-        vertices.add(axis == 0 ? v : axis == 1 ? u : d);
+        int x = axis == 0 ? d : axis == 1 ? v : u;
+        int z = axis == 0 ? v : axis == 1 ? u : d;
+        float height = y + (y == bottomY ? lift : y == topY ? -drop : 0);
+        int index = vertices.size() / 3;
+        if (positionRows != null) {
+            // Solid corners lie on the tile lattice. Terrain occupies a sparse subset of its Y/Z rows.
+            if (height == (int)height) {
+                int rowIndex = (int)height * rowWidth + (z >> pitchShift);
+                int[] row = positionRows[rowIndex];
+                if (row == null) positionRows[rowIndex] = row = new int[rowWidth];
+                int column = x >> pitchShift;
+                int existing = row[column];
+                if (existing != 0) return existing - 1;
+                row[column] = index + 1;
+            } else {
+                // Water carries fractional ninths. Preserve the exact float used by the intersection.
+                if (waterPositions == null) waterPositions = new Long2IntOpenHashMap();
+                long key = ((long)Float.floatToRawIntBits(height) << 32) | (x << 16) | z;
+                int existing = waterPositions.putIfAbsent(key, index + 1);
+                if (existing != 0) return existing - 1;
+            }
+        }
+        vertices.add(x);
+        vertices.add(height);
+        vertices.add(z);
+        return index;
     }
 }
