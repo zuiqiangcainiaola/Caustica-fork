@@ -194,6 +194,10 @@ public final class RtTerrain {
     private int blendCenterX, blendCenterZ, lastPlayerX, lastPlayerZ;
     private long lastLodMovement;
     private boolean nextSingleSlotForLod = true;
+    private boolean nextSingleSlotForMissing = true;
+    private int fineWindowX, fineWindowZ;
+    private boolean handoffChanged;
+    private final LongOpenHashSet departingNative = new LongOpenHashSet();
     private final Long2LongOpenHashMap fineCoverage = new Long2LongOpenHashMap();
     private final LongOpenHashSet dirtyCoverage = new LongOpenHashSet();
     private LongSet lastRecorded;
@@ -426,7 +430,7 @@ public final class RtTerrain {
             else {
                 int radius = voxy.radiusChunks();
                 syncLodTiles(pbx, pbz, radius, loY, hiY);
-                syncVoxyWindow(chunkSource, pcx, pcz, r, loY, hiY);
+                syncVoxyWindow(chunkSource, pbx, pbz, r, loY, hiY);
             }
         }
 
@@ -535,14 +539,21 @@ public final class RtTerrain {
                 }
                 if (lodSlots > 0) {
                     dispatch = dispatchContext(ctx, level);
-                    dispatchSlots -= dispatchLodRefresh(dispatch, lodSlots, mc);
+                    dispatchSlots -= dispatchLodRefresh(dispatch, lodSlots);
                 }
             }
             if (dispatchSlots > 0 && !reextract.isEmpty()) {
                 if (dispatch == null) {
                     dispatch = dispatchContext(ctx, level);
                 }
-                dispatchSlots -= dispatchReextract(dispatch, chunkSource, dispatchSlots, pcx, psy, pcz);
+                int slots = dispatchSlots;
+                if (voxy != null && !missing.isEmpty()) {
+                    slots = reextractShare(dispatchSlots, nextSingleSlotForMissing);
+                    if (dispatchSlots == 1) {
+                        nextSingleSlotForMissing = !nextSingleSlotForMissing;
+                    }
+                }
+                if (slots > 0) dispatchSlots -= dispatchReextract(dispatch, chunkSource, slots, pcx, psy, pcz);
             }
             if (dispatchSlots > 0 && !missing.isEmpty()) {
                 if (dispatch == null) {
@@ -556,8 +567,19 @@ public final class RtTerrain {
 
     }
 
-    private void syncVoxyWindow(ClientChunkCache chunks, int cx, int cz, int near, int loY, int hiY) {
+    // With both ordinary queues occupied, first coverage on approach and replacement on departure
+    // each receive work, even if only one slot opens between completed macro refreshes.
+    static int reextractShare(int available, boolean missingTurn) {
+        return available == 1 && !missingTurn ? 1 : available / 2;
+    }
+
+    private void syncVoxyWindow(ClientChunkCache chunks, int bx, int bz, int near, int loY, int hiY) {
+        int cx = bx >> 4, cz = bz >> 4;
         int radius = Math.max(near, Math.min(near + 4, lodRadius));
+        boolean updateApron = !windowValid || handoffChanged || bx != fineWindowX || bz != fineWindowZ;
+        fineWindowX = bx;
+        fineWindowZ = bz;
+        handoffChanged = false;
         // A departing fine column continues to own its bits until its recorded tile is ready.
         if (windowValid) {
             for (var it = desiredColumns.iterator(); it.hasNext();) {
@@ -565,15 +587,20 @@ public final class RtTerrain {
                 int x = columnX(column), z = columnZ(column);
                 if (Math.abs(x - cx) <= radius && Math.abs(z - cz) <= radius) continue;
                 boolean waiting = false;
-                for (int y = loY; y <= hiY && !waiting; y++) {
-                    long tile = VoxyLodTile.key(x,y,z);
-                    waiting = resident.containsKey(sectionKey(x,y,z)) && lodTiles.containsKey(tile)
-                            && !resident.containsKey(tile) && !empty.contains(tile);
+                for (int y = loY; y <= hiY; y++) {
+                    long key = sectionKey(x, y, z);
+                    if (!desired.contains(key)) continue;
+                    long tile = VoxyLodTile.key(x, y, z);
+                    if ((resident.containsKey(key) || waitingForFine(key)) && lodTiles.containsKey(tile)
+                            && (!macroReady(tile) || waitingForFine(key))) {
+                        waiting = true;
+                    } else {
+                        removeDesiredSection(key, removed);
+                    }
                 }
                 if (waiting) continue;
                 it.remove();
                 loadedColumns.remove(column);
-                removeDesiredColumnSections(x, z, loY, hiY, removed);
             }
         }
         for (int x = cx - radius; x <= cx + radius; x++) {
@@ -587,12 +614,22 @@ public final class RtTerrain {
                     if (desiredColumns.remove(column)) removeDesiredColumnSections(x, z, loY, hiY, removed);
                     continue;
                 }
-                if (desiredColumns.add(column)) {
-                    addDesiredColumnSections(x, z, loY, hiY);
-                } else if (changed) {
-                    // Cancel obsolete builds by token. The currently published BLAS owns this slot
-                    // until the replacement (including a known-empty near mesh) is ready.
-                    for (int y = loY; y <= hiY; y++) handleDirtySection(sectionKey(x, y, z), NO_DIRTY_GROUP);
+                boolean added = desiredColumns.add(column);
+                int ring = Math.max(Math.abs(x - cx), Math.abs(z - cz));
+                boolean wasOuter = Math.max(Math.abs(x - windowPcx), Math.abs(z - windowPcz)) > near;
+                if (!added && !changed && (ring <= near ? !wasOuter : !updateApron)) continue;
+                for (int y = loY; y <= hiY; y++) {
+                    long key = sectionKey(x, y, z);
+                    if (changed && !fine && (resident.containsKey(key) || empty.contains(key))) departingNative.add(key);
+                    if (changed && fine) departingNative.remove(key);
+                    if (ring > near && !keepFine(x, y, z, bx, bz, near)
+                            && macroReady(VoxyLodTile.key(x, y, z)) && !waitingForFine(key)) {
+                        if (desired.contains(key)) removeDesiredSection(key, removed);
+                    } else if (desired.add(key)) {
+                        enqueueMissingIfNeeded(key);
+                    } else if (changed) {
+                        handleDirtySection(key, NO_DIRTY_GROUP);
+                    }
                 }
             }
         }
@@ -604,13 +641,28 @@ public final class RtTerrain {
         for (var it = retryVoxyCoverage.long2LongEntrySet().fastIterator(); it.hasNext();) {
             var entry = it.next();
             long key = entry.getLongKey();
-            if (!desired.contains(key) || !usesVoxy(sectionX(key), sectionZ(key))) {
+            if (!desired.contains(key) || (key >= 0 && !usesVoxy(sectionX(key), sectionZ(key)))) {
                 it.remove();
             } else if (now - entry.getLongValue() >= 10_000_000_000L) {
                 it.remove();
                 handleDirtySection(key, NO_DIRTY_GROUP);
             }
         }
+    }
+
+    // Each 16-block section hands back its bit at a distinct distance within the recorded apron.
+    static boolean keepFine(int sx, int sy, int sz, int bx, int bz, int near) {
+        int distance = Math.max(Math.abs((sx << 4) + 8 - bx), Math.abs((sz << 4) + 8 - bz));
+        int end = (near + 1) * 16 + (48 * VoxyLodTile.solidThreshold(sx, sy, sz) >> 8);
+        return distance <= end;
+    }
+
+    private boolean macroReady(long tile) {
+        return resident.containsKey(tile) || (empty.contains(tile) && !retryVoxyCoverage.containsKey(tile));
+    }
+
+    private boolean waitingForFine(long key) {
+        return departingNative.contains(key) && !retryVoxyCoverage.containsKey(key);
     }
 
     private void syncLodTiles(int bx, int bz, int radius, int loY, int hiY) {
@@ -646,6 +698,7 @@ public final class RtTerrain {
             desired.remove(key);
             clearQueuedWork(key,true);
             invalidateInFlight(key);
+            retryVoxyCoverage.remove(key);
             empty.remove(key);
             var old = resident.remove(key);
             if (old != null) removed.add(old);
@@ -674,24 +727,15 @@ public final class RtTerrain {
         else lodRefresh.remove(key);
     }
 
-    private int dispatchLodRefresh(DispatchContext dispatch, int slots, Minecraft mc) {
+    private int dispatchLodRefresh(DispatchContext dispatch, int slots) {
         // Prefer geometry near the view ray. Offscreen casters and reflectors stay eligible.
         // Keep a separate budget so nearby chunk edits and first-time coverage can also progress.
-        var camera = mc.gameRenderer.mainCamera();
-        var eye = camera.position();
-        double yaw = Math.toRadians(camera.yRot()), pitch = Math.toRadians(camera.xRot());
-        double vx = -Math.sin(yaw)*Math.cos(pitch), vy = -Math.sin(pitch), vz = Math.cos(yaw)*Math.cos(pitch);
         int limit = Math.min(slots, lodRefresh.size());
         long[] ranks = new long[limit], keys = new long[limit];
         int count = 0;
         for (var it = lodRefresh.iterator(); it.hasNext();) {
             long key = it.nextLong();
-            double x = (sectionX(key) << 4) + 32 - eye.x;
-            double y = (sectionY(key) << 4) + 32 - eye.y;
-            double z = (sectionZ(key) << 4) + 32 - eye.z;
-            double distance = x*x + y*y + z*z;
-            double along = Math.max(0, x*vx + y*vy + z*vz);
-            long rank = (long)(distance + 32 * Math.max(0, distance - along*along));
+            long rank = dispatch.view.rank(key, 32);
             if (empty.contains(key) || fineCoverage.get(key) == -1L) rank *= 4;
             if (count < limit) {
                 ranks[count] = rank;
@@ -711,9 +755,14 @@ public final class RtTerrain {
     }
 
     private void coverFine(long key, boolean covered) {
-        if (voxy == null || key < 0) return;
+        if (voxy == null) return;
+        if (key < 0) {
+            if (!resident.containsKey(key)) handoffChanged = true;
+            return;
+        }
+        if (departingNative.remove(key)) handoffChanged = true;
         int x=sectionX(key), y=sectionY(key), z=sectionZ(key);
-        long tile=VoxyLodTile.key(x,y,z), bit=1L << VoxyLodTile.bit(x,y,z);
+        long tile=VoxyLodTile.key(x, y, z), bit=1L << VoxyLodTile.bit(x,y,z);
         long old=fineCoverage.get(tile), next=covered ? old | bit : old & ~bit;
         if (old == next) return;
         if (next == 0) fineCoverage.remove(tile);
@@ -843,20 +892,20 @@ public final class RtTerrain {
 
     private void removeDesiredColumnSections(int scx, int scz, int loY, int hiY, List<SectionGeom> removed) {
         for (int scy = loY; scy <= hiY; scy++) {
-            long key = sectionKey(scx, scy, scz);
-            // Unloaded or out of the window — the chunk may reload with different data, so the cached
-            // snapshot can't be trusted past this point.
-            snapshots.invalidate(key);
-            desired.remove(key);
-            coverFine(key,false);
-            clearQueuedWork(key, true);
-            invalidateInFlight(key);
-            empty.remove(key);
-            SectionGeom g = resident.remove(key);
-            if (g != null) {
-                removed.add(g);
-            }
+            removeDesiredSection(sectionKey(scx, scy, scz), removed);
         }
+    }
+
+    private void removeDesiredSection(long key, List<SectionGeom> removed) {
+        snapshots.invalidate(key);
+        desired.remove(key);
+        coverFine(key, false);
+        retryVoxyCoverage.remove(key);
+        clearQueuedWork(key, true);
+        invalidateInFlight(key);
+        empty.remove(key);
+        SectionGeom g = resident.remove(key);
+        if (g != null) removed.add(g);
     }
 
     private void pruneUndesired(List<SectionGeom> removed) {
@@ -962,7 +1011,7 @@ public final class RtTerrain {
 
     private void clearQueuedWork(long key, boolean cancelGroup) {
         removeMissing(key);
-        queuedReextract.remove(key);
+        if (queuedReextract.remove(key)) removeUnsorted(reextract, reextract.indexOf(key));
         clearQueuedGroup(key, cancelGroup);
     }
 
@@ -1101,9 +1150,9 @@ public final class RtTerrain {
      * nothing mutable is shared across threads; the captured {@code region}, model sets and block
      * colors are read-only. Capped by the configured dispatch count.
      */
-    private static DispatchContext dispatchContext(RtContext ctx, ClientLevel level) {
+    private DispatchContext dispatchContext(RtContext ctx, ClientLevel level) {
         Minecraft mc = Minecraft.getInstance();
-        return new DispatchContext(ctx, level,
+        return new DispatchContext(ctx, level, voxy == null ? null : ViewRank.current(mc),
                 mc.getModelManager().getBlockStateModelSet(), mc.getModelManager().getFluidStateModelSet(),
                 mc.getBlockColors(), mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).spriteFinder());
     }
@@ -1134,7 +1183,7 @@ public final class RtTerrain {
         for (int read = 0, n = missing.size(); read < n; read++) {
             long key = missing.getLong(read);
             // rank = columnDist²(16+) | |Δy|(0..15): column-major nearest-first.
-            long rank = distanceRank(key, pcx, psy, pcz);
+            long rank = voxy == null ? distanceRank(key, pcx, psy, pcz) : dispatch.view.rank(key, key < 0 ? 32 : 8);
             if (heapSize < k) {
                 heapRank[heapSize] = rank;
                 heapKey[heapSize] = key;
@@ -1240,7 +1289,8 @@ public final class RtTerrain {
                 i++;
                 continue;
             }
-            long rank = distanceRank(key, pcx, psy, pcz);
+            long rank = voxy == null ? distanceRank(key, pcx, psy, pcz) : dispatch.view.rank(key, key < 0 ? 32 : 8);
+            if (voxy != null && departingNative.contains(key)) rank /= 4;
             if (heapSize < k) {
                 heapRank[heapSize] = rank;
                 heapKey[heapSize] = key;
@@ -1268,6 +1318,25 @@ public final class RtTerrain {
             dispatched++;
         }
         return dispatched;
+    }
+
+    record ViewRank(net.minecraft.world.phys.Vec3 eye, double vx, double vy, double vz) {
+        static ViewRank current(Minecraft mc) {
+            var camera = mc.gameRenderer.mainCamera();
+            var eye = camera.position();
+            double yaw = Math.toRadians(camera.yRot()), pitch = Math.toRadians(camera.xRot());
+            double vx = -Math.sin(yaw)*Math.cos(pitch), vy = -Math.sin(pitch), vz = Math.cos(yaw)*Math.cos(pitch);
+            return new ViewRank(eye, vx, vy, vz);
+        }
+
+        long rank(long key, int halfWidth) {
+            double x = (sectionX(key) << 4) + halfWidth - eye.x;
+            double y = (sectionY(key) << 4) + halfWidth - eye.y;
+            double z = (sectionZ(key) << 4) + halfWidth - eye.z;
+            double distance = x*x + y*y + z*z;
+            double along = Math.max(0, x*vx + y*vy + z*vz);
+            return (long)(distance + 32 * Math.max(0, distance - along*along));
+        }
     }
 
     private static long distanceRank(long key, int pcx, int psy, int pcz) {
@@ -1521,7 +1590,7 @@ public final class RtTerrain {
                     inFlight.remove(task.key);
                     long staleGroup = inFlightDirtyGroup.remove(task.key);
                     if (staleGroup != NO_DIRTY_GROUP) cancelDirtyGroup(staleGroup);
-                    if (task.lodPlan != null) handleDirtySection(task.key, NO_DIRTY_GROUP);
+                    if (task.lodPlan != null || resident.containsKey(task.key) || departingNative.contains(task.key)) handleDirtySection(task.key, NO_DIRTY_GROUP);
                     else enqueueMissingIfNeeded(task.key);
                     RtFrameStats.FRAME.count("terrainMaterialEpochRejects", 1);
                 }
@@ -1542,15 +1611,20 @@ public final class RtTerrain {
                         result.failure());
             }
             PreparedSection built = result.prepared();
-            if (task.missingVoxyData && resident.containsKey(task.key)) {
+            if (task.missingVoxyData) {
                 // Ingestion can lag a departing vanilla chunk. Keep its last good coverage and
                 // retry the database after the snapshot expires, without replacing it with air.
-                retryVoxyCoverage.put(task.key, System.nanoTime());
+                if (task.lodPlan != null || departingNative.contains(task.key) || resident.containsKey(task.key)) {
+                    retryVoxyCoverage.put(task.key, System.nanoTime());
+                }
+                if (!resident.containsKey(task.key)) empty.add(task.key);
+                if (task.lodPlan != null || departingNative.contains(task.key)) handoffChanged = true;
                 DirtyGroup group = dirtyGroups.get(dirtyGroup);
                 if (group != null) completeDirtyGroupMember(group, prepared, removed);
                 remaining--;
                 continue;
             }
+            retryVoxyCoverage.remove(task.key);
             if (task.lodPlan != null) {
                 builtLodPlans.put(task.key, task.lodPlan);
                 updateLodRefresh(task.key, lodTiles.get(task.key));
@@ -1597,7 +1671,7 @@ public final class RtTerrain {
                         removed.add(prev);
                     }
                     empty.add(task.key);
-                    coverFine(task.key,!task.missingVoxyData);
+                    coverFine(task.key, true);
                     remaining--;
                 } else {
                     empty.remove(task.key);
@@ -1678,7 +1752,7 @@ public final class RtTerrain {
     }
 
     /** Per-tick render-thread snapshot dependencies shared by reextract + missing dispatch. */
-    private record DispatchContext(RtContext ctx, ClientLevel level, BlockStateModelSet modelSet,
+    private record DispatchContext(RtContext ctx, ClientLevel level, ViewRank view, BlockStateModelSet modelSet,
                                    FluidStateModelSet fluidModelSet, BlockColors blockColors,
                                    SpriteFinder blockSpriteFinder) {
     }
@@ -1956,6 +2030,7 @@ public final class RtTerrain {
         lodRefresh.clear();
         builtLodPlans.clear();
         fineCoverage.clear();
+        departingNative.clear();
         dirtyCoverage.clear();
         reportedVoxyGeometry = false;
         retryVoxyCoverage.clear();

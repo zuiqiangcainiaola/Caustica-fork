@@ -4,6 +4,38 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VoxyLodTileTest {
+    @Test void towerFineOwnershipChangesOverDistinctPositionsInEitherDirection() {
+        int[] switches = new int[2];
+        int[] windowX = {-27658, -27642};
+        for (int i = 0; i < windowX.length; i++) {
+            int x = windowX[i] >> 4, y = 152 >> 4, z = 36323 >> 4;
+            int cameraZ = 36464; // First native departure request in frame 894.
+            assertTrue(RtTerrain.keepFine(x, y, z, -27681, cameraZ, 8));
+            while (cameraZ < 36529 && RtTerrain.keepFine(x, y, z, -27681, cameraZ, 8)) cameraZ++;
+            assertTrue(cameraZ < 36529);
+            assertTrue(RtTerrain.keepFine(x, y, z, -27681, cameraZ - 1, 8));
+            switches[i] = cameraZ;
+        }
+        assertNotEquals(switches[0], switches[1]); // Both used to switch at frame 1090.
+    }
+
+    @Test void limitedDispatchCapacityServesDeparturesAndReturningFineCoverage() {
+        assertEquals(1, RtTerrain.reextractShare(2, true));
+        assertEquals(2, RtTerrain.reextractShare(5, false));
+        assertEquals(0, RtTerrain.reextractShare(1, true));
+        assertEquals(1, RtTerrain.reextractShare(1, false));
+    }
+
+    @Test void towerWindowOutranksAnEquidistantOffscreenSectionDuringDeparture() {
+        var eye = new net.minecraft.world.phys.Vec3(-27680.5, 123.62, 36464.24);
+        var pane = new net.minecraft.world.phys.Vec3(-27656, 152, 36328);
+        var direction = pane.subtract(eye).normalize();
+        var view = new RtTerrain.ViewRank(eye, direction.x, direction.y, direction.z);
+        long target = RtTerrain.sectionKey(-27658 >> 4, 152 >> 4, 36323 >> 4);
+        long behind = RtTerrain.sectionKey(-27658 >> 4, 152 >> 4, 36600 >> 4);
+        assertTrue(view.rank(target, 8) < view.rank(behind, 8));
+    }
+
     @Test void adjacentWindowBaysDoNotLoseTheSameSolidChildInLockstep() {
         int occupied = 0xffdddddd;
         var thresholds = new java.util.HashSet<Integer>();
