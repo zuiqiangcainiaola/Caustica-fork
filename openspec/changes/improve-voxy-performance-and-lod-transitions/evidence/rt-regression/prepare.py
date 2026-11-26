@@ -23,6 +23,8 @@ SNAPSHOT = ARCHIVE / "67a9/build/voxy-performance/OSHACRA-performance-a1.zip"
 SNAPSHOT_SHA = "4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd"
 FLIGHT = B / "a1-19a8166-terrain-rr/mods/visualflight.jar"
 FLIGHT_SHA = "8d0048b3b7461162441cd7e6a53e2deb38192f6ec553a9e5376e7d5e117e439e"
+CELL_FLIGHT = ARCHIVE.parent / "voxy-visuals-b/a1-subcell-terrain-rr/mods/visualflight.jar"
+CELL_FLIGHT_SHA = "96dabb43632a2634385a1a76891ce288777516f8f665f35418b6e3b515bc23ee"
 COMMAND_SHA = "f6480f4ce48fdef0e427b89959b5315703095958b7bf1d8d7529efcefc70c920"
 PACKS = {
     "d97a729": (ARCHIVE / "65ba/build/voxy-compat/reference/phase3-caustica-0.5.jar",
@@ -51,7 +53,7 @@ def check_hash(path, expected):
         raise ValueError(f"Unexpected SHA-256: {path}")
 
 
-def make_queue(directory, profile):
+def make_queue(directory, profile, cell_handoff=False):
     q = suite.Queue(directory)
     suite.make_light(q, profile == "light")
     if profile == "light":
@@ -88,10 +90,14 @@ def make_queue(directory, profile):
         q.steps.insert(q.steps.index(coast_pass), bank_near)
         q.steps.insert(q.steps.index(wall_pass), wall_setup)
         q.steps.insert(q.steps.index(wall_pass)+1, wall_raw)
+        if cell_handoff:
+            for filename in ("21-coast-reflection-raw.flight", "22-coast-cells-raw.flight"):
+                shutil.copyfile(Path(__file__).with_name(filename), directory / filename)
+                q.steps.append(filename)
     (directory / "order.json").write_text(json.dumps(q.steps, indent=2), encoding="ascii")
 
 
-def validate_client(directory, destination, profile, mode, product_hash):
+def validate_client(directory, destination, profile, mode, product_hash, flight_sha=FLIGHT_SHA):
     mods = directory / "mods"
     check_hash(mods / "caustica-0.5.jar", product_hash)
     check_hash(mods / "probe.jar", COMMAND_SHA)
@@ -100,7 +106,7 @@ def validate_client(directory, destination, profile, mode, product_hash):
         if len(list(mods.glob(pattern))) != int(installed):
             raise ValueError(f"Unexpected {pattern} in {mods}")
     if installed:
-        check_hash(mods / "visualflight.jar", FLIGHT_SHA)
+        check_hash(mods / "visualflight.jar", flight_sha)
     config = tomllib.loads((directory / "config/caustica.toml").read_text())
     voxy = json.loads((directory / "config/voxy-config.json").read_bytes())
     options = dict(s.split(":", 1) for s in (directory / "options.txt").read_text().splitlines() if ":" in s)
@@ -128,13 +134,11 @@ def validate_client(directory, destination, profile, mode, product_hash):
             raise FileNotFoundError(path)
 
 
-def prepare(version, jar, sha):
+def prepare(version, jar, sha, cell_handoff=False):
     check_hash(jar, sha)
     check_hash(SNAPSHOT, SNAPSHOT_SHA)
-    check_hash(FLIGHT, FLIGHT_SHA)
-    from videorecord import FFMPEG
-    if not Path(FFMPEG).is_file():
-        raise FileNotFoundError(FFMPEG)
+    probe, flight_sha = (CELL_FLIGHT, CELL_FLIGHT_SHA) if cell_handoff else (FLIGHT, FLIGHT_SHA)
+    check_hash(probe, flight_sha)
     destination = ROOT / version
     staging = ROOT / (version + ".preparing")
     if destination.exists():
@@ -151,7 +155,7 @@ def prepare(version, jar, sha):
             tree.update(m.filename.removeprefix("saves/island/").encode() + b"\0"
                         + hashlib.sha256(archive.read(m)).digest())
         for profile in ("light", "off"):
-            make_queue(staging / "queue" / profile, profile)
+            make_queue(staging / "queue" / profile, profile, cell_handoff)
             template = B / f"a1-d97a729-{profile}-rr"
             for mode in ("rr", "native"):
                 name = f"{profile}-{mode}"
@@ -161,7 +165,7 @@ def prepare(version, jar, sha):
                     shutil.copytree(template / sub, client / sub)
                 shutil.copyfile(jar, client / "mods/caustica-0.5.jar")
                 if profile == "light":
-                    shutil.copyfile(FLIGHT, client / "mods/visualflight.jar")
+                    shutil.copyfile(probe, client / "mods/visualflight.jar")
                 shutil.copyfile(template / "options.txt", client / "options.txt")
                 args = (template / "launch.args").read_text().replace(template.as_posix(), final.as_posix())
                 (client / "tmp").mkdir()
@@ -179,11 +183,11 @@ def prepare(version, jar, sha):
                                   + bytes.fromhex(digest(client / m.filename)))
                 if actual.digest() != tree.digest():
                     raise ValueError(f"World copy differs: {client}")
-                validate_client(client, final, profile, mode, sha)
+                validate_client(client, final, profile, mode, sha, flight_sha)
                 print(f"{version} {name}: {len(members)} files {tree.hexdigest()}", flush=True)
     receipt = dict(version=version, jar=str(jar.resolve()), sha256=sha, snapshot=str(SNAPSHOT),
                    snapshot_sha256=SNAPSHOT_SHA, world_files=len(members), world_sha256=tree.hexdigest(),
-                   command_probe_sha256=COMMAND_SHA, flight_probe_sha256=FLIGHT_SHA)
+                   command_probe_sha256=COMMAND_SHA, flight_probe_sha256=flight_sha, cell_handoff=cell_handoff)
     (staging / "inputs.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
     staging.rename(destination)
     print(destination)
@@ -194,12 +198,13 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("--jar", type=Path)
     parser.add_argument("--sha256")
+    parser.add_argument("--cell-handoff", action="store_true", help="Use the occupied-cell owner probe and add its coast replay")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version):
         parser.error("Use the locked Git revision")
-    if args.version in PACKS and args.jar is None and args.sha256 is None:
+    if args.version in PACKS and args.jar is None and args.sha256 is None and not args.cell_handoff:
         prepare(args.version, *PACKS[args.version])
     elif args.version not in PACKS and args.jar and re.fullmatch("[0-9a-fA-F]{64}", args.sha256 or ""):
-        prepare(args.version, args.jar, args.sha256.lower())
+        prepare(args.version, args.jar, args.sha256.lower(), args.cell_handoff)
     else:
         parser.error("Use a known revision or supply the final JAR and its locked SHA-256")
