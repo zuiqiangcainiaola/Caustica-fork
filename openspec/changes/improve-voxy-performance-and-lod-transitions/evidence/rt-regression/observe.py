@@ -9,7 +9,7 @@ import sys
 
 from PIL import Image, ImageStat
 
-from prepare import ROOT, VISUALS
+from prepare import BUILD, ROOT, VISUALS, use_local_temp
 
 
 def representative_shadow(path):
@@ -69,4 +69,9 @@ if __name__ == "__main__":
         parser.error("Use the prepared revision and recorded take label")
     if not all(re.fullmatch(r"(coast|sun|wall|coast-reflection)=[A-Za-z0-9-]+", pair) for pair in args.motion_take):
         parser.error("Use SITE=TAKE for each resumed route")
-    review(ROOT / args.version, args.mode, args.take, dict(pair.split("=") for pair in args.motion_take), args.encode)
+    folder = ROOT / args.version
+    if args.encode:
+        use_local_temp()
+    elif not folder.exists() and args.version == "d97a729":
+        folder = BUILD / "voxy-rt-d" / args.version
+    review(folder, args.mode, args.take, dict(pair.split("=") for pair in args.motion_take), args.encode)

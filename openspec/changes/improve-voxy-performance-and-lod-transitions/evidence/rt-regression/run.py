@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from prepare import ROOT, suite, validate_client
+from prepare import ROOT, suite, use_local_temp, validate_client
 
 
 def stationary_frames(client, step, profile, process, log, suffix):
@@ -44,6 +44,7 @@ def stationary_frames(client, step, profile, process, log, suffix):
 
 
 def run(version, profile, mode, take, first, last):
+    use_local_temp()
     folder = ROOT / version
     receipt = json.loads((folder / "inputs.json").read_text())
     client = folder / f"{profile}-{mode}"

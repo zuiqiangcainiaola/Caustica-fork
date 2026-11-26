@@ -1,6 +1,25 @@
 # D 组近墙、水岸与光追回归
 
-## 离线准备
+## 迁移后续跑
+
+工作树为 `D:/biancheng/game/Caustica-test-outputs/worktrees/D`。D 组新实例、队列、原帧和临时文件位于 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d`。原基线在 `D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729`，已按原路径复核 8 个短片和两种模式的逐帧记录。`observe.py` 可直接读取这些基线。
+
+迁移后的 `19a8166` 四个实例已离线校验，存档、队列和画质与基线相同。各模式有模组 21 项、无模组 6 项。实例内的 `tmp` 为 Java 临时目录。下列准备命令需要总控给出的最终提交、JAR 和 SHA-256。运行命令需要 D 的独占 GPU 时段。
+
+```powershell
+Set-Location -LiteralPath 'D:/biancheng/game/Caustica-test-outputs/worktrees/D'
+$d = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/rt-regression'
+python -B "$d/prepare.py" $revision --jar $jar --sha256 $sha256
+python -B "$d/run.py" $revision --take final1
+```
+
+首命中诊断交给 A 成对测帧。两个包均按原 SHA-256 核对，362 个条目仅普通 primary、普通 indirect 和 SER indirect 三个 SPIR-V 不同。迁移后从包内核对模块字节并重新通过 Vulkan 1.2 验证。
+
+- 控制包 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/guide-miss/caustica-19a8166-guide-miss-stages.jar`
+- 诊断包 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-first-hit/caustica-19a8166-guide-stages-camera-hit.jar`
+- 迁移复核记录 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/migration-preflight.json`，含两包完整 SHA-256 和差异条目。
+
+## 基线采集时的离线准备
 
 工作树从 `f2a4871` 建立。已在 `D:\biancheng\game\Caustica-fork\build\voxy-rt-d` 准备 `d97a729` 和 `19a8166`。每版下有 `light-rr`、`off-rr`、`light-native`、`off-native` 四个可写实例。`off` 移除 Voxy 和 Sodium。实例内的存档均从冻结 ZIP 独立解包。配置和测试驱动取自 B 的只读副本。
 
@@ -20,12 +39,7 @@
 
 ## 运行与证据
 
-在本工作树根运行。首个 GPU 时段仅运行基线 RR 和原生。每个安装组合使用一个客户端，全部机位完成后退档，再启动下一组合。`prepare.py` 全程离线。总控锁定其他最终版本时用 `prepare.py <提交> --jar <文件> --sha256 <总控摘要>` 准备相同的四个实例，再将 `run.py` 的版本参数替换为该提交。
-
-```powershell
-$d = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/rt-regression'
-python -B "$d/run.py" d97a729 --take base1
-```
+每个安装组合使用一个客户端。全部机位完成并退档后，再启动下一组合。
 
 版本目录下 `queue/{light,off}/order.json` 记录执行次序。每个实例内 `session-<take>.log` 保留实际机位、太阳角、设置、原版方块、存储体素和 CPU 查询。`screenshots/` 为主渲染目标原图。`*-resident.tsv` 与对应连续 PNG 记录固定机位实际上传的地形，每帧按时间与序号关联。各移动段另存实际回放 `*.replay.txt`、逐渲染帧相机和发布来源 `*.tsv`、两程实测速度 `*.capture.json`。海岸、墙和投影各跑两趟，`*-pass` 记录正常速度和驻留，`*-raw` 用相同路线和速度设置保存每一张移动帧。用原图的单调时钟时长生成变帧率 `*-raw-<take>-part1.mp4`，两趟各自报告实际墙钟速度。
 

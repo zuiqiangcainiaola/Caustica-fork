@@ -2,10 +2,12 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import sys
+import tempfile
 import tomllib
 import zipfile
 
@@ -14,19 +16,29 @@ sys.path.insert(0, str(VISUALS))
 import suite
 
 BUILD = Path("D:/biancheng/game/Caustica-fork/build")
-ROOT = BUILD / "voxy-rt-d"
+ARCHIVE = Path("D:/biancheng/game/Caustica-test-outputs/2026-11-26")
+ROOT = ARCHIVE / "7cf3/build/voxy-rt-d"
 B = BUILD / "voxy-visuals-b"
-SNAPSHOT = BUILD / "voxy-integration/OSHACRA-performance-a1.zip"
+SNAPSHOT = ARCHIVE / "67a9/build/voxy-performance/OSHACRA-performance-a1.zip"
 SNAPSHOT_SHA = "4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd"
 FLIGHT = B / "a1-19a8166-terrain-rr/mods/visualflight.jar"
 FLIGHT_SHA = "8d0048b3b7461162441cd7e6a53e2deb38192f6ec553a9e5376e7d5e117e439e"
 COMMAND_SHA = "f6480f4ce48fdef0e427b89959b5315703095958b7bf1d8d7529efcefc70c920"
 PACKS = {
-    "d97a729": (BUILD / "voxy-phase4/phase3-caustica-0.5.jar",
+    "d97a729": (ARCHIVE / "65ba/build/voxy-compat/reference/phase3-caustica-0.5.jar",
                 "866e0b4dc0dbe3d62e4182be9e4568779d8514ccde4dfd69428de189b618ebba"),
     "19a8166": (BUILD / "voxy-integration/caustica-19a8166.jar",
                 "0d94129d92532df74075080bb7f9d5d23c0225896ef19fcb998595243f8c43e5"),
 }
+
+
+def use_local_temp():
+    temp = ROOT / "tmp"
+    temp.mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = str(temp)
+    for key in ("TEMP", "TMP", "TMPDIR"):
+        os.environ[key] = str(temp)
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
 def digest(path):
@@ -105,6 +117,7 @@ def validate_client(directory, destination, profile, mode, product_hash):
     def value(flag):
         return args[args.index(flag) + 1]
     if not (Path(value("--gameDir")) == destination and f"-Dcapture.dir={destination.as_posix()}" in args
+            and f"-Djava.io.tmpdir={destination.as_posix()}/tmp" in args
             and f"-Dorg.lwjgl.system.SharedLibraryExtractPath={destination.as_posix()}/natives" in args
             and value("--quickPlaySingleplayer") == "island" and value("--graphicsBackend") == "VULKAN"
             and (value("--width"), value("--height")) == ("1920", "1080")):
@@ -126,6 +139,7 @@ def prepare(version, jar, sha):
     staging = ROOT / (version + ".preparing")
     if destination.exists():
         raise FileExistsError(destination)
+    use_local_temp()
     staging.mkdir(parents=True)
     with zipfile.ZipFile(SNAPSHOT) as archive:
         members = sorted((m for m in archive.infolist() if not m.is_dir()
@@ -150,6 +164,8 @@ def prepare(version, jar, sha):
                     shutil.copyfile(FLIGHT, client / "mods/visualflight.jar")
                 shutil.copyfile(template / "options.txt", client / "options.txt")
                 args = (template / "launch.args").read_text().replace(template.as_posix(), final.as_posix())
+                (client / "tmp").mkdir()
+                args = f'"-Djava.io.tmpdir={final.as_posix()}/tmp"\n' + args
                 (client / "launch.args").write_text(args, encoding="utf8")
                 if mode == "native":
                     path = client / "config/caustica.toml"
