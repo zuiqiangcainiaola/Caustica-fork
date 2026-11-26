@@ -77,6 +77,25 @@ class VoxyMacroShapeTest {
         assertEquals(-1L, wet.occupied(0, 0, 0, -1L));
     }
 
+    @Test void cachedColumnsUseTheAlignedPhaseAndClipAcrossTheWholeHalo() {
+        int ox = -28928, oz = 36416;
+        for (int distance : new int[]{160, 225, 380, 765, 1040}) {
+            var plan = VoxyLodTile.select(ox, oz, ox + distance, oz + 32, distance + 8);
+            int grid = 1 << plan.gridLod();
+            var shape = new VoxyMacroShape(ox, 0, oz, grid, Math.max(1, grid / 4), plan,
+                    (l, x, y, z) -> 0, (l, x, y, z) -> 0L, v -> true);
+            for (int z = -1; z <= 64 / grid; z++) {
+                for (int x = -1; x <= 64 / grid; x++) {
+                    int dx = x * grid, dz = z * grid;
+                    int align = 1 << (1 + (plan.blend(dx, dz) >> 8));
+                    int expected = plan.contains(ox + dx + grid / 2, oz + dz + grid / 2)
+                            ? plan.blend(dx & -align, dz & -align) : -1;
+                    assertEquals(expected, shape.phase(x, z));
+                }
+            }
+        }
+    }
+
     @Test void differentGridPitchesCullTheSharedRefinedSolidAtTheTileSeam() {
         VoxyMacroShape.Cells parents = (l, x, y, z) -> x >= 56 && x < 72 && y >= 0 && y < 8 && z >= 0 && z < 8 ? SOLID : 0;
         VoxyMacroFaces.Voxels raw = (l, x, y, z) -> y >= 0 && y < 4 && z >= 0 && z < 4 ? 7 : 0;

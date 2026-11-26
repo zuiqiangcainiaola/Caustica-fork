@@ -11,9 +11,11 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from trial import WORK
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-OUT = ROOT / "build/voxy-performance/ris-replay"
+OUT = WORK / "ris-replay"
 CONTROL = "60d5d78"
 PATCHES = ROOT / "openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/performance/ris-60d5d78"
 CASES = 16384
@@ -25,7 +27,7 @@ def original(filename):
 
 
 def patched_light(variant, control):
-    with TemporaryDirectory() as directory:
+    with TemporaryDirectory(dir=OUT) as directory:
         path = Path(directory) / "shaders/world/lighting.slang"
         path.parent.mkdir(parents=True)
         path.write_bytes(control.encode("utf-8"))

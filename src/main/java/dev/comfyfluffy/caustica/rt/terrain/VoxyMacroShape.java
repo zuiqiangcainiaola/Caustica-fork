@@ -8,7 +8,8 @@ final class VoxyMacroShape {
     interface Cells { int get(int lod, int x, int y, int z); }
     private static final byte NO_SOLID = -1, FULL = 1, EXPOSED = 2;
     private final int ox, oy, oz, scale, pitch;
-    private final VoxyLodTile plan;
+    private final short[] phases;
+    private final int columns;
     private final Cells cells;
     private final VoxyMacroFaces.Voxels voxels;
     private final LongPredicate isAir;
@@ -23,7 +24,18 @@ final class VoxyMacroShape {
         this.oz = oz;
         this.scale = scale;
         this.pitch = pitch;
-        this.plan = plan;
+        // The medium and the exposed solid shape use the same aligned phase at
+        // every height in this column, including the tile's culling halo.
+        columns = 64 / scale + 2;
+        phases = new short[columns * columns];
+        for (int z = -1; z < columns - 1; z++) {
+            for (int x = -1; x < columns - 1; x++) {
+                int dx = x * scale, dz = z * scale;
+                int align = 1 << (1 + (plan.blend(dx, dz) >> 8));
+                phases[(z + 1) * columns + x + 1] = (short)(plan.contains(ox + dx + scale / 2, oz + dz + scale / 2)
+                        ? plan.blend(dx & -align, dz & -align) : -1);
+            }
+        }
         this.cells = cells;
         this.voxels = voxels;
         this.isAir = isAir;
@@ -39,10 +51,14 @@ final class VoxyMacroShape {
         uniformGrid = first % 8 == 0 && repeated == plan.phases();
     }
 
+    int phase(int x, int z) {
+        return phases[(z + 1) * columns + x + 1];
+    }
+
     long occupied(int x, int y, int z, long full) {
         int dx = x * scale, dz = z * scale;
-        int align = 1 << (1 + (plan.blend(dx, dz) >> 8));
-        int phase = plan.blend(dx & -align, dz & -align);
+        int phase = phase(x, z);
+        if (phase < 0) return 0L;
         int fine = 1 + (phase >> 8), fraction = phase & 255;
         int bx = ox + dx, by = oy + y * scale, bz = oz + dz;
         byte a = parent(fine, bx, by, bz);
