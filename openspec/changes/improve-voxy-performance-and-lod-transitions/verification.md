@@ -8,9 +8,21 @@
 
 同晚 256 档普通包首对各完整飞行 96 秒。`d97a729` 与 `2412657` 的 P95 分别为 9.813、10.862 ms，P99 为 10.346、12.917 ms，各有 0 个超过 50 ms 的长帧。旧版在玩家取得控制后的 35–58 秒静止窗口内 P95 为 9.588 ms，候选为 11.239 ms。飞行过程中两版 GPU 利用率中位数均为 100%。这次单对测量未达到要求。候选路线尾段与一次短 CPU 打包诊断最多重叠数秒，正式三档配对须在锁包后独占执行。[基线逐次记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/anchor-d97a729-ridge-256/summary.json) · [候选逐次记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/anchor-2412657-ridge-256/summary.json)
 
-### 高楼原版到 Voxy 的交接参考
+### 高楼原版到 Voxy 的交接实拍
 
 候选 `1c21512` 包含细网格与宏网格的排队修复 `85cbdc4` 和宏瓦片共享顶点 `014c018`。红桥仍有 5,368 个三角形，上传字节从 450,916 降至 368,932。标准 Gradle 离线构建与 97 项 JUnit 通过。JAR 大小为 21,458,691 字节，372 项 ZIP 校验通过，交给 B 的安装包与 Gradle 输出逐字节相同。OpenSpec 严格校验 3 项通过。[阶段安装包](D:/biancheng/game/Caustica-test-outputs/integration/caustica-1c21512.jar) · [构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-1c21512.log)
+
+在同机位的 256 档稳定画面里，基线的一片绿色方块现在能分出树冠、楼体和斜坡。原生高楼去程的两个目标区段相隔约 4.52 秒交接，旧的两个区段同时消失已消除。左侧数层窗框仍在原生第 1055→1056 帧一起消失，回程第 1308→1309 帧一起恢复；DLSS-RR 第 376→377 帧及第 472→473 帧复现同一现象。这个版本的移动清晰度**未通过**。[远岛原尺寸局部](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/1c21512-pairs/observer-256-1c21512/far-island.png) · [原生第 1056 帧前后](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/1c21512-pairs/native/mosaic-near/-27658_152_36323-f1056.png) · [RR 回程第 473 帧前后](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/1c21512-pairs/rr/mosaic-near/-27658_152_36323-f473.png)
+
+### 离开采样窗口后的光源和构建耗时
+
+C 在 `2412657` 两份独立实例复现了发光面残留。东移停稳后，光源表都比已发布几何多 4 段、105 个面；其中控制组在移动途中一度多出 91 段、2,629 个面。区段从驻留集合提前移除后，原先的释放条件会漏掉它仍占用的光源槽。`f010038` 在释放已发布区段槽的同时移除相应光源。[现场数据和相同停稳机位](evidence/compat-mask/paired-2412657.md)
+
+同一组对照里，测试变体给 72 个已完全被细网格遮蔽的宏实例设置了零可见掩码。12 个离开再返回的实例均能按 0→255→0 恢复。控制与变体平均为 101.01、101.05 FPS，P95 为 10.76、13.45 ms，GPU 时钟中位数为 2235、2100 MHz。该诊断没有给出性能收益，当前产品沿用原有实例掩码。
+
+`aa0fea8` 合并上述光源修复以及 `a3184fd` 的宏瓦片读页优化。冻结回放中去程海床构建耗时从 5.354 降至 4.145 ms，外圈森林从 5.346 降至 3.745 ms。49 组网格所有输出数组相同。该集成 JAR 为 21,459,120 字节，372 项 ZIP 校验与 99 项 JUnit 通过，已逐字节核对 Gradle 输出。光源残留实机复测、P95 及三档最终验收待同包运行。[CPU 原始回放和计时](evidence/distant-surfaces/macro-page-cost.md) · [集成安装包](D:/biancheng/game/Caustica-test-outputs/integration/caustica-aa0fea8.jar)
+
+### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
 
