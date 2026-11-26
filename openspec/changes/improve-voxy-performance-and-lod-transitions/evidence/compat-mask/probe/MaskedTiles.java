@@ -17,17 +17,27 @@ public final class MaskedTiles {
     private static long nextPoll;
     private static String previous = "";
 
+    private static final boolean DIRECT = Boolean.getBoolean("maskedtiles.directRequests");
+    private static String requested;
+
+    /** Called on the client thread by the non-timing stages of the flight fixture. */
+    public static void request(String label) {
+        requested = label;
+    }
+
     public static void poll(RtTerrain terrain, List<RtAccel.Instance> instances) {
+        if (DIRECT && requested == null) return;
         long now = System.nanoTime();
-        if (now < nextPoll) return;
+        if (!DIRECT && now < nextPoll) return;
         nextPoll = now + 250_000_000L;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || instances == null || instances.isEmpty()) return;
         Path dir = mc.gameDirectory.toPath();
         Path request = dir.resolve("mask-audit.request");
-        if (!Files.isRegularFile(request)) return;
+        if (!DIRECT && !Files.isRegularFile(request)) return;
         try {
-            String label = Files.readString(request).trim();
+            String label = DIRECT ? requested : Files.readString(request).trim();
+            requested = null;
             if (label.isEmpty() || label.equals(previous)) return;
             previous = label;
             capture(terrain, instances, dir, now, label, mc.player.getX(), mc.player.getY(), mc.player.getZ());
@@ -50,15 +60,20 @@ public final class MaskedTiles {
         Field key = field(type, "key"), fineMask = field(type, "fineMask"), triBase = field(type, "triBase");
         Field sx = field(type, "sx"), sy = field(type, "sy"), sz = field(type, "sz");
         Field index = field(type, "instanceIndex"), slotField = field(type, "slot");
-        int count = 0, full = 0, partial = 0;
+        int count = 0, full = 0, partial = 0, disabled = 0, disabledOutsideFull = 0;
         long tris = 0, fullTris = 0;
-        StringBuilder rows = new StringBuilder("slot,origin_x,origin_y,origin_z,center_distance_xz,mask_hex,bits,triangles\n");
+        StringBuilder rows = new StringBuilder("slot,origin_x,origin_y,origin_z,center_distance_xz,mask_hex,bits,triangles,instance_mask\n");
         for (int i = 0; i < instances.size(); i++) {
-            int slot = instances.get(i).customIndex();
+            var instance = instances.get(i);
+            int slot = instance.customIndex();
             Object geom = slots.get(slot);
             if (index.getInt(geom) != i || slotField.getInt(geom) != slot)
                 throw new IllegalStateException("Terrain slot/list mismatch at " + i);
-            if (key.getLong(geom) >= 0) continue;
+            boolean hidden = instance.mask() == 0;
+            if (key.getLong(geom) >= 0) {
+                if (hidden) disabledOutsideFull++;
+                continue;
+            }
             int[] starts = (int[]) triBase.get(geom);
             if (starts[0] != 0 || starts[1] != 0 || starts[2] != starts[3] || starts[3] <= 0)
                 throw new IllegalStateException("Unexpected macro geometry bucket layout at " + slot);
@@ -68,7 +83,11 @@ public final class MaskedTiles {
             double distance = Math.hypot(x + 32.0 - px, z + 32.0 - pz);
             rows.append(slot).append(',').append(x).append(',').append(y).append(',').append(z)
                     .append(',').append(distance).append(',').append(Long.toUnsignedString(mask, 16))
-                    .append(',').append(Long.bitCount(mask)).append(',').append(triangles).append('\n');
+                    .append(',').append(Long.bitCount(mask)).append(',').append(triangles).append(',').append(instance.mask()).append('\n');
+            if (hidden) {
+                disabled++;
+                if (mask != -1L) disabledOutsideFull++;
+            }
             count++;
             tris += triangles;
             if (mask == -1L) { full++; fullTris += triangles; }
@@ -79,8 +98,8 @@ public final class MaskedTiles {
         Files.writeString(file, rows, StandardOpenOption.CREATE_NEW);
         System.out.printf(Locale.ROOT,
                 "MASK_AUDIT label=%s ns=%d rtSerial=%d player=(%.3f,%.3f,%.3f) terrainInstances=%d macro=%d"
-                + " full=%d partial=%d unmasked=%d macroTris=%d fullTris=%d file=%s%n",
+                + " full=%d partial=%d unmasked=%d macroTris=%d fullTris=%d disabledMacro=%d disabledOutsideFull=%d file=%s%n",
                 label, now, serial, px, py, pz, instances.size(), count, full, partial,
-                count - full - partial, tris, fullTris, file);
+                count - full - partial, tris, fullTris, disabled, disabledOutsideFull, file);
     }
 }
