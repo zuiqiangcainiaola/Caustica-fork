@@ -22,6 +22,14 @@ C 在 `2412657` 两份独立实例复现了发光面残留。东移停稳后，�
 
 `aa0fea8` 合并上述光源修复以及 `a3184fd` 的宏瓦片读页优化。冻结回放中去程海床构建耗时从 5.354 降至 4.145 ms，外圈森林从 5.346 降至 3.745 ms。49 组网格所有输出数组相同。该集成 JAR 为 21,459,120 字节，372 项 ZIP 校验与 99 项 JUnit 通过，已逐字节核对 Gradle 输出。光源残留实机复测、P95 及三档最终验收待同包运行。[CPU 原始回放和计时](evidence/distant-surfaces/macro-page-cost.md) · [集成安装包](D:/biancheng/game/Caustica-test-outputs/integration/caustica-aa0fea8.jar)
 
+在 `aa0fea8` 上按上述东移与回程复测，74 个实机样本的多余和缺失发光面均为零。各停稳点均按各自已发布的真实几何核对；两包的真实发光总数不同。这项通过结论限于已卸载区段的光源残留。[发光面逐阶段核对与原始日志](evidence/compat-mask/light-regression-aa0fea8.md)
+
+### 同一窗面内的近远交接
+
+`1c73570` 在已发布细网格与宏网格同时覆盖的区段里，以世界坐标对齐的 4×4×4 格决定所有权。高楼去回程跟踪了 14 个窗框探点。原生单帧至多有 2 点交接，RR 去程为 3 点、回程为 2 点。左侧窗列在基线同一位置出现绿色方块，候选中已能看见各层窗沿。红桥两处栏杆在返回时均恢复到原版。RR 停住后，宏网格仍约需 1.5 秒才能追上目标；完全进入远侧时部分窗带残缺，远景清晰度继续修复。[原生基线和候选同机位](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/1c73570-pairs/native/out-formal-baseline/facade.png) · [RR 停住的首、中、末帧](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/1c73570-pairs/rr/out-hold.png)
+
+本次阶段包为 21,470,520 字节，374 个 ZIP 条目通过 CRC 校验，与 Gradle 构建输出逐字节一致。完整 JUnit 共 102 项通过，OpenSpec 严格校验 3 项通过。[阶段 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-1c73570.jar) · [构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-1c73570.log)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
