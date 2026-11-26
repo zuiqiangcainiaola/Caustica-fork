@@ -12,6 +12,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -135,8 +136,8 @@ final class RtSectionTable {
         return slot;
     }
 
-    void removePublished(Long2ObjectOpenHashMap<SectionGeom> resident,
-                         LongOpenHashSet published, SectionGeom geom) {
+    boolean removePublished(Long2ObjectOpenHashMap<SectionGeom> resident, LongOpenHashSet published,
+                            Map<Integer, RtLightHierarchy.SectionInput> lightSections, SectionGeom geom) {
         SectionGeom current = resident.get(geom.key);
         if (current == geom) {
             resident.remove(geom.key);
@@ -154,10 +155,14 @@ final class RtSectionTable {
             geom.instanceIndex = -1;
         }
         if (geom.slot >= 0) {
+            // Window eviction can detach the geometry from resident before its published slot is freed.
+            boolean removedLights = lightSections.remove(geom.slot) != null;
             slots.set(geom.slot, null);
             freeSlots.add(geom.slot);
             geom.slot = -1;
+            return removedLights;
         }
+        return false;
     }
 
     void write(SectionGeom geom) {

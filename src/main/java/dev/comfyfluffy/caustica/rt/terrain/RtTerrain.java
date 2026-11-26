@@ -1827,12 +1827,7 @@ public final class RtTerrain {
         // between global-only and cell proposals. Track the actual light-record diff instead.
         boolean lightsChanged = false;
         for (SectionGeom g : removed) {
-            SectionGeom current = resident.get(g.key);
-            boolean removesPublishedLights = current == g && hasLights(g.lights);
-            int removedLightSlot = removesPublishedLights ? g.slot : -1;
-            table.removePublished(resident, published, g);
-            lightsChanged |= removesPublishedLights;
-            if (removedLightSlot >= 0) lightSections.remove(removedLightSlot);
+            lightsChanged |= table.removePublished(resident, published, lightSections, g);
         }
         retire(ctx, lastGraphicsUse, removed);
 
