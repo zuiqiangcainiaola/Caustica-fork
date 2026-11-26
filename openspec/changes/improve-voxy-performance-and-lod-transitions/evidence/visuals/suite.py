@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import os
 import sys
 import tempfile
 import time
@@ -36,7 +37,7 @@ class Queue:
         self.add(name, 'commands', '\n'.join([*commands, f'shot {name}']))
 
     def flight(self, name, *args, video=False):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=self.directory) as temp:
             flags = ['--warm'] if video else []
             subprocess.run([sys.executable, '-B', str(HERE/'route.py'), temp, name, *args, *flags], check=True)
             contents = (Path(temp)/'flight.txt').read_text()
@@ -353,7 +354,7 @@ def run_session(directory, spec, first, last, take, radius=None, skip=()):
             or json.loads((instance/'config/voxy-config.json').read_text())['ingest_enabled']):
         raise ValueError(f'Instance settings or mods do not match profile {profile}: {instance}')
     if installed:
-        shutil.copy2(Path('build/voxy-visuals/visualflight.jar'), mods/'visualflight.jar')
+        shutil.copy2(Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/visualflight.jar'), mods/'visualflight.jar')
     if any((instance/f).exists() for f in ('flight.txt', 'queue.txt')):
         raise ValueError(f'Instance has pending work: {instance}')
     steps = [directory/profile/filename for filename in json.loads((directory/profile/'order.json').read_text())]
@@ -366,8 +367,14 @@ def run_session(directory, spec, first, last, take, radius=None, skip=()):
         raise ValueError(f'Unknown step to skip in {profile}: {set(skip)-set(names)}')
     log = instance/time.strftime('suite-%Y%m%d-%H%M%S.log')
     with log.open('xb') as stdout:
-        process = subprocess.Popen([str(JAVA),'@launch.args'], cwd=instance, stdout=stdout,
-                                   stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+        # The archived argument file contains the instance's original absolute --gameDir.
+        args_file = instance/'launch.args'
+        args = args_file.read_text(encoding='utf8').splitlines()
+        old_root = args[args.index('"--gameDir"')+1].strip('"')
+        if old_root != instance.as_posix():
+            args_file.write_text('\n'.join(line.replace(old_root,instance.as_posix()) for line in args)+'\n',encoding='utf8')
+        process = subprocess.Popen([str(JAVA),f'-Djava.io.tmpdir={instance}','@launch.args'], cwd=instance, stdout=stdout,
+                                   stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW, env={**os.environ, 'TMP':str(instance), 'TEMP':str(instance)})
         try:
             with log.open(encoding='utf8', errors='replace') as reader:
                 logged(reader, 'P2 ready', process, 180)

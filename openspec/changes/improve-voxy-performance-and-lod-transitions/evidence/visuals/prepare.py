@@ -9,7 +9,7 @@ parser.add_argument('--view',type=int,default=8)
 parser.add_argument('--radius',type=int,default=128)
 parser.add_argument('--original',action='store_true',help='Use the phase-4 coast snapshot for historical diagnostics.')
 parser.add_argument('--without-voxy',action='store_true',help='Omit Voxy and Sodium for the near-ray controls')
-parser.add_argument('--root',type=Path,default=Path('build/voxy-visuals'))
+parser.add_argument('--root',type=Path,default=Path('D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b'))
 args=parser.parse_args()
 archive=Path('D:/biancheng/game/Caustica-fork/build')
 base=archive/'voxy-phase4/coast-p3'
