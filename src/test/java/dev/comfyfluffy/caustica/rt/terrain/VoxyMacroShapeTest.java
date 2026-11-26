@@ -28,6 +28,24 @@ class VoxyMacroShapeTest {
 
     private record Face(int axis, int sign, int plane, int u, int v, int material) {}
 
+    @Test void recordedPanePreservesAnOpeningOneParentBehindTheBalcony() {
+        var plan = stable(2);
+        // x=4..7 is a surrounded L2 parent, x=8..11 borders exterior air. One
+        // L1 child in the recess is recorded air. The L0 row still has a jamb at x=4.
+        VoxyMacroShape.Cells cells = (l, x, y, z) -> x >= 12 || (l == 1 && x >= 4 && x < 6) ? 0 : SOLID;
+        VoxyMacroFaces.Voxels raw = (l, x, y, z) -> l == 1 ? (x == 8 ? 7L : 1L)
+                : x == 5 ? 0L : 1L;
+        var windows = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, v -> v == 7);
+        long bits = windows.occupied(1, 0, 0, -1L);
+        assertFalse(windows.canSkipInterior(1, 0, 0));
+        assertEquals(0xddddddddddddddddL, bits);
+        var plain = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells, raw, v -> v == 0, v -> false);
+        assertEquals(-1L, plain.occupied(1, 0, 0, -1L));
+        var missing = new VoxyMacroShape(0, 0, 0, 4, 1, plan, cells,
+                (l, x, y, z) -> l == 0 ? -1L : raw.get(l, x, y, z), v -> v == 0, v -> v == 7);
+        assertEquals(-1L, missing.occupied(1, 0, 0, -1L));
+    }
+
     @Test void frozenL4RoofEmitsItsRecordedL2BoundaryInAllSixDirections() {
         // Cropped cell (-27888,176,36320). I/W/C/B/R are trapdoor, white concrete,
         // white carpet, light blue concrete and redstone wall torch. Each entry is 4³ blocks.

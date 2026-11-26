@@ -22,6 +22,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -164,8 +166,13 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             var pages = new TilePages(engine);
             var solids = new VoxyMacroFaces(sx << 4, sy << 4, sz << 4, grid, WorldEngine.MAX_LOD_LAYER,
                     plan, records::voxel, records::face);
+            var mapper = engine.getMapper();
             var shape = new VoxyMacroShape(sx << 4, sy << 4, sz << 4, grid, solids.pitch(), plan,
-                    pages::cell, records::voxel, Mapper::isAir);
+                    pages::cell, records::voxel, Mapper::isAir,
+                    voxel -> {
+                        var block = mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)).getBlock();
+                        return block == Blocks.GLASS_PANE || block instanceof StainedGlassPaneBlock;
+                    });
             var packed = VoxySurface.mesh(64 / grid, grid, true, waterMaterial, (x, y, z) -> {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
