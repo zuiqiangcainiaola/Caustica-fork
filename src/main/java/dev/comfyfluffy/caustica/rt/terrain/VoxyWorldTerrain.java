@@ -30,7 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Function;
@@ -170,13 +169,9 @@ final class VoxyWorldTerrain extends VoxyTerrain {
             var packed = VoxySurface.mesh(64 / grid, grid, true, waterMaterial, (x, y, z) -> {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
-                if (!plan.contains(bx + grid / 2, bz + grid / 2)) return 0;
-                int blend = plan.blend(dx, dz);
+                int blend = shape.phase(x, z);
+                if (blend < 0) return 0;
                 int fine = 1 + (blend >> 8);
-                int width = 1 << fine;
-                // Subdividing a face for a finer neighbour must not change its sampled material.
-                blend = plan.blend(dx & -width, dz & -width);
-                fine = 1 + (blend >> 8);
                 int a = pages.surface(fine, bx, by, bz, grid);
                 int fraction = blend & 255;
                 if (fraction == 0) return a;
@@ -194,7 +189,8 @@ final class VoxyWorldTerrain extends VoxyTerrain {
         // Solid colors always have alpha FF, water heights use 01..90, and air is zero.
         static final int ABSENT = 0x010000;
         private final WorldEngine engine;
-        private final HashMap<Tile, int[]> pages = new HashMap<>();
+        private static final int[] NO_PAGE = {ABSENT};
+        private final int[][][] pages = new int[WorldEngine.MAX_LOD_LAYER + 1][][];
 
         TilePages(WorldEngine engine) {
             this.engine = engine;
@@ -202,10 +198,19 @@ final class VoxyWorldTerrain extends VoxyTerrain {
 
         int cell(int lod, int x, int y, int z) {
             int shift = 5 + lod;
-            var key = new Tile(lod, x >> shift, y >> shift, z >> shift);
-            if (!pages.containsKey(key)) pages.put(key, read(engine, key));
-            var page = pages.get(key);
-            return page == null ? ABSENT : sample(page, x >> lod, y >> lod, z >> lod);
+            int px = x >> shift, py = y >> shift, pz = z >> shift;
+            // A 64-block aligned tile, its one-cell halo and the adjacent parent cells
+            // span at most four consecutive 32-block pages on each axis, even at L0.
+            int slot = (px & 3) | ((pz & 3) << 2) | ((py & 3) << 4);
+            int[][] layer = pages[lod];
+            if (layer == null) pages[lod] = layer = new int[64][];
+            int[] page = layer[slot];
+            if (page == null) {
+                int[] colors = read(engine, new Tile(lod, px, py, pz));
+                page = colors == null ? NO_PAGE : colors;
+                layer[slot] = page;
+            }
+            return sample(page, x >> lod, y >> lod, z >> lod);
         }
 
         int surface(int preferred, int x, int y, int z, int grid) {
