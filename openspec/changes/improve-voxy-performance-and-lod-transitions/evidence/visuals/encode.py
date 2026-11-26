@@ -130,6 +130,8 @@ def verify(base, name, samples, end, prefix, ffmpeg):
     if excursion>5 and max(m['source_change_from_start'] for m in measurements)<1:
         raise ValueError(f'{movie.name} source images stayed constant over {excursion:.2f} blocks')
     report = {'source':'Minecraft gameRenderer.mainRenderTarget()', 'captured_frames':len(samples),
+              'first_render_index':int(samples[0]['index']), 'last_render_index':int(samples[-1]['index']),
+              'average_source_frames_per_second':round(len(samples)/expected,4),
               'source_seconds':round(expected,6),'movie_seconds':actual,'excursion_blocks':round(excursion,3),
               'samples':measurements}
     prefix.with_suffix('.video-check.json').write_text(json.dumps(report,indent=2)+'\n',encoding='ascii')
@@ -164,7 +166,11 @@ def main():
         for i,(raw,group) in enumerate(itertools.groupby(rows,key=lambda r:r['raw']=='true')):
             if raw:
                 kept = list(group)
-                groups.append((base/f'{args.name}-part{i}',kept,display_end(rows,int(kept[-1]['index']))))
+                last = int(kept[-1]['index'])
+                end = int(end_marker.read_text()) if last == len(rows)-1 and end_marker.is_file() else display_end(rows,last)
+                if end <= timestamp(kept[-1]):
+                    raise ValueError('Capture end precedes its last saved render')
+                groups.append((base/f'{args.name}-part{i}',kept,end))
     for prefix,samples,end in groups:
         if not args.verify_only:
             encode(base,args.name,samples,end,prefix,args.ffmpeg)
