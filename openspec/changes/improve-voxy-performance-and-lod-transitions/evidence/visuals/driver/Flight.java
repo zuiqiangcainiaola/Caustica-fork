@@ -25,10 +25,21 @@ public class Flight implements ClientModInitializer {
         } catch(IllegalAccessException ex){throw new IllegalStateException(ex);}
     }
     private static Object read(Object target,String name){return read(target,target.getClass(),name);}
+    private static final ThreadLocal<int[]> workerBuckets = new ThreadLocal<>();
+    private static final Map<Object,int[]> originalByBuffer = Collections.synchronizedMap(new WeakHashMap<>());
+    public static void originalBuckets(Object cpu) {
+        Object mesh = read(cpu,"packed");
+        if (mesh == null) workerBuckets.remove();
+        else workerBuckets.set((int[])read(mesh,"bucketTris"));
+    }
     public static void upload(Object task,Object prepared){
         long key=(long)read(task,"key");
         Object source=key<0?workerPlan.get():(boolean)read(task,"voxy")?"voxy-fine":"native";
-        if(source!=null)sources.put(read(prepared,"material"),source);
+        Object buffer = read(prepared,"material");
+        if(source!=null)sources.put(buffer,source);
+        int[] buckets = workerBuckets.get();
+        if(buckets != null && ((int[])read(prepared,"triBase"))[0] == -1) originalByBuffer.put(buffer,buckets);
+        workerBuckets.remove();
         workerPlan.remove();
     }
     private static long key(int x,int y,int z) {
@@ -105,6 +116,13 @@ public class Flight implements ClientModInitializer {
         }
         var totals = new TreeMap<String, Totals>();
         int start = (int)read(terrain, "handoffStart");
+        var late = new StringBuilder();
+        Set<?> queued = (Set<?>)read(terrain,"queuedReextract");
+        Map<?,?> flying = (Map<?,?>)read(terrain,"inFlight");
+        Set<?> loaded = (Set<?>)read(terrain,"loadedColumns");
+        Set<?> desiredNow = (Set<?>)read(terrain,"desired");
+        Set<?> emptyNow = (Set<?>)read(terrain,"empty");
+        Map<?,?> retries = (Map<?,?>)read(terrain,"retryVoxyCoverage");
         for (var e : map.entrySet()) {
             Object g = e.getValue(), material = read(g, "material");
             boolean macro = (long)e.getKey() < 0;
@@ -123,8 +141,35 @@ public class Flight implements ClientModInitializer {
             } else {
                 group = "voxy-fine".equals(sources.get(material)) ? "coarse_fallback" : "native";
             }
+            if (group.equals("l0_mixed_outside_apron") || group.equals("l0_mixed_waiting_partner")) {
+                int sx = (int)read(g,"sx")>>4, sy = (int)read(g,"sy")>>4, sz = (int)read(g,"sz")>>4;
+                long tile = Long.MIN_VALUE | key(sx&~3,sy&~3,sz&~3);
+                Object partner = map.get(tile);
+                boolean ready = partner != null && (int)read(partner,"handoffStart") != 0;
+                String partnerState = ready ? "published" : partner != null ? "clipped"
+                        : emptyNow.contains(tile) && !retries.containsKey(tile) ? "known_empty" : "missing";
+                int[] buckets = originalByBuffer.get(material);
+                long triangles = (long)read(material,"size") / 48;
+                if (buckets != null && Arrays.stream(buckets).asLongStream().sum() != triangles)
+                    throw new IllegalStateException("Original buckets disagree with published triangle count");
+                String coverage = !ready || (int)read(g,"handoffStart") == 0 ? "no_partner"
+                        : distance < start-16 ? "all_fine" : "all_macro";
+                late.append(leg).append('\t').append(number).append('\t').append(eyeX).append('\t').append(eyeZ)
+                        .append('\t').append(sx).append('\t').append(sy).append('\t').append(sz)
+                        .append('\t').append(distance).append('\t').append(coverage).append('\t').append(partnerState).append('\t').append(triangles);
+                for (int i=0;i<4;i++) late.append('\t').append(buckets == null ? -1 : buckets[i]);
+                long column=((long)sx<<32)^(sz&0xffffffffL);
+                late.append('\t').append(desiredNow.contains(e.getKey())).append('\t').append(loaded.contains(column))
+                        .append('\t').append(queued.contains(e.getKey())).append('\t').append(flying.containsKey(e.getKey()))
+                        .append('\n');
+            }
             totals.computeIfAbsent(group, k -> new Totals()).add((long)read(material,"size") / 48, distance);
         }
+        Path detail = dir.resolve(name+"-outside-sections.tsv");
+        if (!Files.exists(detail)) Files.writeString(detail,
+                "leg\tframe\teye_x\teye_z\tsx\tsy\tsz\tdistance\tcoverage\tpartner\ttriangles\tsolid\tcutout\tglass\twater\tdesired\tnative_column\tqueued_reextract\tin_flight\n",
+                StandardOpenOption.CREATE_NEW);
+        Files.writeString(detail, late, StandardOpenOption.APPEND);
         Path path = dir.resolve(name+"-layouts.tsv");
         var rows = new StringBuilder();
         if (!Files.exists(path)) rows.append("leg\tframe\teye_x\teye_z\tstart\tgroup\tsections\ttriangles\tmin_distance\tmax_distance\n");
