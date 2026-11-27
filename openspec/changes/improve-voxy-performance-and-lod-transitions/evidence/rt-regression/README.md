@@ -40,11 +40,11 @@ python -B "$d/run.py" $revision --take final1
 
 修正的 [命令探针](surface-probe/Owner.java) 在旧接口向 `meshTile` 传入当期材质注册表的水材质 ID。在新接口使用生产路径的 `VoxyFaceMaterials` 和已发布宏计划，垂直求交后记录高度、材质标志和网格计划。读数是依计划重建的宏网格高度，屏幕相同点的实际归属应同时核对 Flight TSV。近端由原版或记录细网格接手时，宏网格读数只作宏端对照。离线测试用基线和两个候选的实际类，各自验证分派和对存储接口的调用，水位与两个网格的画面仍待实机。[探针验证记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/surface-probe/verification.json)
 
-上一轮已取得两种模式的全部 12 条高度和六张原图。原生近端因暂停退出缺少逐帧驻留。总控放行后，在 D 工作树用 `shore2` 单独补该机位，再从 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/6dabc1b-full` 的四份冻结副本跑整套回归。两组仍使用同一 JAR 和探针。旧上限内外倒影、阴影和东岸交接均复用原机位。[水位阶段记录](6dabc1b-shore.md)
+两种模式的全部 12 条高度和六张原图已保存，原生近端逐帧驻留已在 `shore2` 补齐。原生近端复现示例应换用新的取证名。原先为本候选准备的完整回归可从 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/6dabc1b-full` 的四份冻结副本跑整套回归。两组仍使用同一 JAR 和探针。旧上限内外倒影、阴影和东岸交接均复用原机位。[水位阶段记录](6dabc1b-shore.md)
 
 ```powershell
 $d = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/rt-regression'
-python -B "$d/run.py" 6dabc1b --mode native --profile light --first bank-near --last bank-near --take shore2
+python -B "$d/run.py" 6dabc1b --mode native --profile light --first bank-near --last bank-near --take shore3
 python -B "$d/run.py" 6dabc1b --instance-set full --mode rr --take final1
 python -B "$d/run.py" 6dabc1b --instance-set full --mode native --take final1
 ```
