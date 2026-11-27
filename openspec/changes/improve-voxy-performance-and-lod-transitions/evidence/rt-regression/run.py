@@ -48,7 +48,8 @@ def run(version, profile, mode, take, first, last):
     folder = ROOT / version
     receipt = json.loads((folder / "inputs.json").read_text())
     client = folder / f"{profile}-{mode}"
-    validate_client(client, client, profile, mode, receipt["sha256"], receipt["flight_probe_sha256"])
+    validate_client(client, client, profile, mode, receipt["sha256"], receipt["flight_probe_sha256"],
+                    receipt["command_probe_sha256"])
     if any((client / name).exists() for name in ("queue.txt", "flight.txt")):
         raise RuntimeError(f"Pending command from an earlier session: {client}")
     queue = folder / "queue" / profile

@@ -97,10 +97,11 @@ def make_queue(directory, profile, cell_handoff=False):
     (directory / "order.json").write_text(json.dumps(q.steps, indent=2), encoding="ascii")
 
 
-def validate_client(directory, destination, profile, mode, product_hash, flight_sha=FLIGHT_SHA):
+def validate_client(directory, destination, profile, mode, product_hash, flight_sha=FLIGHT_SHA,
+                    command_sha=COMMAND_SHA):
     mods = directory / "mods"
     check_hash(mods / "caustica-0.5.jar", product_hash)
-    check_hash(mods / "probe.jar", COMMAND_SHA)
+    check_hash(mods / "probe.jar", command_sha)
     installed = profile == "light"
     for pattern in ("voxy-*.jar", "sodium-*.jar", "visualflight.jar"):
         if len(list(mods.glob(pattern))) != int(installed):
@@ -134,11 +135,20 @@ def validate_client(directory, destination, profile, mode, product_hash, flight_
             raise FileNotFoundError(path)
 
 
-def prepare(version, jar, sha, cell_handoff=False):
+def prepare(version, jar, sha, cell_handoff=False, command_probe=None, flight_probe=None):
     check_hash(jar, sha)
     check_hash(SNAPSHOT, SNAPSHOT_SHA)
     probe, flight_sha = (CELL_FLIGHT, CELL_FLIGHT_SHA) if cell_handoff else (FLIGHT, FLIGHT_SHA)
+    if flight_probe is not None:
+        if not cell_handoff:
+            raise ValueError("An overridden Flight probe requires --cell-handoff")
+        probe = flight_probe.resolve()
+        flight_sha = digest(probe)
     check_hash(probe, flight_sha)
+    command_sha = COMMAND_SHA
+    if command_probe is not None:
+        command_probe = command_probe.resolve()
+        command_sha = digest(command_probe)
     destination = ROOT / version
     staging = ROOT / (version + ".preparing")
     if destination.exists():
@@ -164,6 +174,8 @@ def prepare(version, jar, sha, cell_handoff=False):
                 for sub in ("config", "mods"):
                     shutil.copytree(template / sub, client / sub)
                 shutil.copyfile(jar, client / "mods/caustica-0.5.jar")
+                if command_probe is not None:
+                    shutil.copyfile(command_probe, client / "mods/probe.jar")
                 if profile == "light":
                     shutil.copyfile(probe, client / "mods/visualflight.jar")
                 shutil.copyfile(template / "options.txt", client / "options.txt")
@@ -183,11 +195,12 @@ def prepare(version, jar, sha, cell_handoff=False):
                                   + bytes.fromhex(digest(client / m.filename)))
                 if actual.digest() != tree.digest():
                     raise ValueError(f"World copy differs: {client}")
-                validate_client(client, final, profile, mode, sha, flight_sha)
+                validate_client(client, final, profile, mode, sha, flight_sha, command_sha)
                 print(f"{version} {name}: {len(members)} files {tree.hexdigest()}", flush=True)
     receipt = dict(version=version, jar=str(jar.resolve()), sha256=sha, snapshot=str(SNAPSHOT),
                    snapshot_sha256=SNAPSHOT_SHA, world_files=len(members), world_sha256=tree.hexdigest(),
-                   command_probe_sha256=COMMAND_SHA, flight_probe_sha256=flight_sha, cell_handoff=cell_handoff)
+                   command_probe=str(command_probe) if command_probe else None, command_probe_sha256=command_sha,
+                   flight_probe=str(probe), flight_probe_sha256=flight_sha, cell_handoff=cell_handoff)
     (staging / "inputs.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
     staging.rename(destination)
     print(destination)
@@ -199,12 +212,14 @@ if __name__ == "__main__":
     parser.add_argument("--jar", type=Path)
     parser.add_argument("--sha256")
     parser.add_argument("--cell-handoff", action="store_true", help="Use the occupied-cell owner probe and add its coast replay")
+    parser.add_argument("--command-probe", type=Path, help="Use a locally validated command-probe JAR")
+    parser.add_argument("--flight-probe", type=Path, help="Use a matched occupied-cell Flight probe JAR")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version):
         parser.error("Use the locked Git revision")
     if args.version in PACKS and args.jar is None and args.sha256 is None and not args.cell_handoff:
-        prepare(args.version, *PACKS[args.version])
+        prepare(args.version, *PACKS[args.version], command_probe=args.command_probe, flight_probe=args.flight_probe)
     elif args.version not in PACKS and args.jar and re.fullmatch("[0-9a-fA-F]{64}", args.sha256 or ""):
-        prepare(args.version, args.jar, args.sha256.lower(), args.cell_handoff)
+        prepare(args.version, args.jar, args.sha256.lower(), args.cell_handoff, args.command_probe, args.flight_probe)
     else:
         parser.error("Use a known revision or supply the final JAR and its locked SHA-256")
