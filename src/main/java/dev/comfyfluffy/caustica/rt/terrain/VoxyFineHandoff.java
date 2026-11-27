@@ -51,9 +51,18 @@ final class VoxyFineHandoff {
     static boolean needsMixedLayout(int sx, int sz, int eyeX, int eyeZ, int start, boolean alreadyMixed) {
         if (start == 0) return false;
         int distance = Math.max(Math.abs((sx << 4) + 8 - eyeX), Math.abs((sz << 4) + 8 - eyeZ));
-        // Prepare just before the first 4-block cell can hand off. On approach, return to
-        // ordinary buckets/OMM a few blocks later, without rebuilding on each reversal.
-        return distance >= start - (alreadyMixed ? 16 : 12) && distance <= start + 35 + 12;
+        // A returning section can be requested at the retention edge before the render eye reaches
+        // that edge. Prepare it with ownership checks so its publication cannot mask the macro
+        // prematurely. The residency window separately decides when to remove the section.
+        return distance >= start - (alreadyMixed ? 16 : 12);
+    }
+
+    static boolean allCellsOwnedByMacro(int x, int z, int eyeX, int eyeZ, int start) {
+        if (start == 0) return false;
+        int distance = Math.max(Math.abs(x + 8 - eyeX), Math.abs(z + 8 - eyeZ));
+        // Each 4-block cell centre is at most six blocks from its section centre. The
+        // shader's largest cell threshold is start + 35, inclusive.
+        return distance > start + 35 + 6;
     }
 
     static boolean retain(int sx, int sz, int bx, int bz, int nearChunks) {
@@ -93,7 +102,7 @@ final class VoxyFineHandoff {
         boolean update(int x, int y, int z, int eyeX, int eyeZ, int start) {
             long mask = occupied;
             int distance = Math.max(Math.abs(x + 8 - eyeX), Math.abs(z + 8 - eyeZ));
-            if (start != 0 && distance > start + 35 + 8) mask = 0;
+            if (allCellsOwnedByMacro(x, z, eyeX, eyeZ, start)) mask = 0;
             else if (start != 0 && distance > start - 8) {
                 for (long bits = occupied; bits != 0; bits &= bits - 1) {
                     int i = Long.numberOfTrailingZeros(bits);

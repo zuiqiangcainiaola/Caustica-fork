@@ -966,7 +966,9 @@ public final class RtComposite {
             // generations are reclaimed by graphics-timeline completion.
             // Entity BLASes are built inline below and merged into the per-frame TLAS. geomTableAddr
             // feeds the hit shader entity path (per-prim normal/tint) and motion vectors.
-            RtEntities.FrameEntities fe = RtEntities.INSTANCE.beginFrame(ctx, terrain.staticInstances(),
+            float terrainEyeX = (float)(camX - terrain.blockX);
+            float terrainEyeZ = (float)(camZ - terrain.blockZ);
+            RtEntities.FrameEntities fe = RtEntities.INSTANCE.beginFrame(ctx, terrain.staticInstances(terrainEyeX, terrainEyeZ),
                     terrain.blockX, terrain.blockY, terrain.blockZ, camX, camY, camZ, frameProjection, frameViewRotation);
             frameEntities = fe;
             // Block-breaking overlay: resolves each destroy-stage RenderType's texture into the
@@ -998,8 +1000,7 @@ public final class RtComposite {
                     * airFogStrength() * fogScale, 0.004f, 64.0f - terrain.blockY, 512.0f);
             new WorldPushData(
                     frameInvViewProj,
-                    new Float3((float) (camX - terrain.blockX), (float) (camY - terrain.blockY),
-                            (float) (camZ - terrain.blockZ)),
+                    new Float3(terrainEyeX, (float)(camY - terrain.blockY), terrainEyeZ),
                     (int) frameCounter,
                     mvPushMatrix,
                     new Float3(mvCamDeltaX, mvCamDeltaY, mvCamDeltaZ),

@@ -27,6 +27,7 @@ final class RtSectionTable {
     final LongArrayList freeSlots = new LongArrayList();
     final ArrayList<SectionGeom> slots = new ArrayList<>();
     final ArrayList<RtAccel.Instance> instanceList = new ArrayList<>();
+    private final ArrayList<RtAccel.Instance> traceableInstances = new ArrayList<>();
     private final ConcurrentLinkedQueue<Generation> recycledGenerations = new ConcurrentLinkedQueue<>();
     List<RtAccel.Instance> instances;
     private long dirtyStart = Long.MAX_VALUE;
@@ -205,6 +206,26 @@ final class RtSectionTable {
     private void markDirty(long offset, long length) {
         dirtyStart = Math.min(dirtyStart, offset);
         dirtyEnd = Math.max(dirtyEnd, offset + length);
+    }
+
+    /** Select only the static instances the published handoff can trace from this frame's eye. */
+    List<RtAccel.Instance> traceableInstances(int eyeX, int eyeZ) {
+        traceableInstances.clear();
+        boolean omitted = false;
+        for (int i = 0; i < instances.size(); ++i) {
+            RtAccel.Instance instance = instances.get(i);
+            SectionGeom g = slots.get(instance.customIndex());
+            if (g.key >= 0 && VoxyFineHandoff.allCellsOwnedByMacro(g.sx, g.sz, eyeX, eyeZ, g.handoffStart)) {
+                if (!omitted) {
+                    // A prefix was left untouched until the first omission.
+                    traceableInstances.addAll(instances.subList(0, i));
+                    omitted = true;
+                }
+            } else if (omitted) {
+                traceableInstances.add(instance);
+            }
+        }
+        return omitted ? traceableInstances : instances;
     }
 
     RtAccel.Instance instanceFor(SectionGeom geom, int rbx, int rby, int rbz) {

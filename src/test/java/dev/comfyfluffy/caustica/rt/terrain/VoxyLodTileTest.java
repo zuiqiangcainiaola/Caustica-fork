@@ -34,8 +34,44 @@ class VoxyLodTileTest {
         assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 128, start, true));
         assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 132, start, false));
         assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 191, start, true));
-        assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 192, start, true));
+        // The returning player can request a new fine section one block before the render eye.
+        assertTrue(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 192, start, false));
+        assertTrue(VoxyFineHandoff.retain(sx, sz, x, z + 191, 8));
+        assertFalse(VoxyFineHandoff.retain(sx, sz, x, z + 192, 8));
         assertFalse(VoxyFineHandoff.needsMixedLayout(sx, sz, x, z + 160, 0, true));
+    }
+
+    @Test void aCompletelyMacroOwnedFineModelIsOmittedUntilTheEyeReturnsOrTheMacroDisappears() {
+        int x = -27658 & ~15, y = 152 & ~15, z = 36323 & ~15;
+        int start = VoxyFineHandoff.startBlocks(8);
+        var table = new RtSectionTable();
+        var empty = new float[0];
+        var fine = new RtSectionTable.SectionGeom(1, null, null, null,
+                new int[]{VoxyFineHandoff.RECORDED, 0, 0, 0}, x, y, z, empty, true);
+        var macro = new RtSectionTable.SectionGeom(Long.MIN_VALUE, null, null, null,
+                new int[4], x & ~63, y & ~63, z & ~63, empty);
+        fine.handoffStart = start;
+        var fineInstance = new dev.comfyfluffy.caustica.rt.accel.RtAccel.Instance(new float[12], 1, 0);
+        var macroInstance = new dev.comfyfluffy.caustica.rt.accel.RtAccel.Instance(new float[12], 2, 1);
+        table.slots.add(fine);
+        table.slots.add(macro);
+        table.instanceList.add(fineInstance);
+        table.instanceList.add(macroInstance);
+        table.instances = table.instanceList;
+
+        int farZ = z + 8 + start + 35 + 7;
+        assertEquals(java.util.List.of(macroInstance), table.traceableInstances(x + 8, farZ));
+        assertEquals(2, table.instanceList.size());
+        for (int dy = 0; dy < 16; dy += 4) {
+            for (int dz = 0; dz < 16; dz += 4) {
+                for (int dx = 0; dx < 16; dx += 4) {
+                    assertFalse(VoxyFineHandoff.owns(x + dx, y + dy, z + dz, x + 8, farZ, start));
+                }
+            }
+        }
+        assertEquals(java.util.List.of(fineInstance, macroInstance), table.traceableInstances(x + 8, farZ - 1));
+        fine.handoffStart = 0;
+        assertEquals(java.util.List.of(fineInstance, macroInstance), table.traceableInstances(x + 8, farZ));
     }
 
     @Test void recordedModelKeepsItsRealMaterialsAndRestoresRayBucketBehavior() {
