@@ -210,6 +210,46 @@ def place_raw_windows(instance, edge, take, lines):
         previous = z
 
 
+
+def compact_crossings(rows, threshold, point, first_leg):
+    """Find the actual published boundary on each half of a flight."""
+    turning = min if first_leg == 'in' else max
+    turn = turning(range(len(rows)), key=lambda i: float(rows[i]['z']))
+    near, far = LEVELS[threshold]
+    second_leg = 'out' if first_leg == 'in' else 'in'
+    result = {}
+    for direction, leg in ((first_leg, rows[:turn+1]), (second_leg, rows[turn:])):
+        expected = (far, near) if direction == 'in' else (near, far)
+        positions = []
+        for i, (a, b) in enumerate(zip(leg, leg[1:]), 1):
+            if (source_label(a, threshold, point), source_label(b, threshold, point)) != expected:
+                continue
+            around = leg[max(0, i-3):i+3]
+            contiguous = len(around) == 6 and all(
+                x['raw'] == 'true' and int(x['index']) == int(around[0]['index']) + k
+                for k, x in enumerate(around))
+            positions.append({'z': float(b['z']), 'frame': int(b['index']), 'six_consecutive_pngs': contiguous})
+        result[direction] = positions
+    return result
+
+
+def compact_edge_poses(lines, centers, half_width):
+    """Keep the authored nominal window for each direction without an applicable observation."""
+    poses = [line.split() for line in lines[2:]]
+    low, high = min(float(p[3]) for p in poses), max(float(p[3]) for p in poses)
+    usable = {d: [z for z in a if low + half_width <= z <= high - half_width] for d, a in centers.items()}
+    direction = None
+    for i in range(1, len(poses)):
+        previous, current = float(poses[i-1][3]), float(poses[i][3])
+        if previous != current:
+            direction = 'out' if current > previous else 'in'
+        band = usable.get(direction, [])
+        if band and previous != current:
+            start, end = sorted((previous, current))
+            poses[i][-1] = 'raw' if any(start <= z + half_width and end >= z - half_width for z in band) else 'skip'
+    return lines[:2] + [' '.join(p) for p in poses]
+
+
 def boundary_report(name, captured):
     edge = re.fullmatch(r'(tower|trees|shore)-edge-(0|192|384|768)', name)
     if not edge or len(captured) < 2:
@@ -280,7 +320,7 @@ def wallclock_legs(telemetry, poses):
     return legs
 
 
-def execute_step(instance, profile, step, process, output, take, radius):
+def execute_step(instance, profile, step, process, output, take, radius, compact=False, recenter=None):
     contents = step.read_text(encoding='ascii')
     lines = contents.splitlines()
     if step.suffix == '.commands':
@@ -291,7 +331,20 @@ def execute_step(instance, profile, step, process, output, take, radius):
     name = route + take
     lines[0] = name
     edge = re.fullmatch(r'(tower|trees|shore)-edge-(0|192|384|768)',route)
-    if edge:
+    if edge and compact:
+        site, threshold = edge.groups()
+        point = lines[1].split(';')[0]
+        reference = instance/f'{site}-full{take}.tsv'
+        centers = recenter
+        if centers is None and reference.is_file():
+            with reference.open() as stream:
+                rows = list(csv.DictReader(stream, delimiter=chr(9)))
+            if rows and point in rows[0]:
+                centers = {d: [x['z'] for x in seq]
+                           for d, seq in compact_crossings(rows, threshold, point, 'out').items()}
+        if centers:
+            lines = compact_edge_poses(lines, centers, 8 if recenter is not None else 6)
+    elif edge:
         place_raw_windows(instance, edge, take, lines)
     if step.suffix == '.video':
         # Also works with the telemetry-only .video files from previous queue generations.
@@ -335,12 +388,31 @@ def execute_step(instance, profile, step, process, output, take, radius):
         json.dump({'route': name, 'rendered': len(telemetry), 'png': len(frames),
                    'continuous_video': step.suffix == '.video',
                    'wallclock_legs': wallclock_legs(telemetry, lines[2:])}, completed)
+    if edge and compact:
+        observed = compact_crossings(telemetry, threshold, point, 'in')
+        passed = {d: bool(hits) and all(h['six_consecutive_pngs'] for h in hits) for d, hits in observed.items()}
+        (instance/f'{name}.continuity.json').write_text(
+            json.dumps({'point': point, 'transitions': observed, 'both_directions_complete': all(passed.values())},
+                       indent=2)+chr(10), encoding='utf8')
+        # A fast-route boundary is a guide: use the measured slow crossing for a focused retry.
+        if not all(passed.values()) and recenter is None and all(observed.values()):
+            centers = {d: [h['z'] for h in hits] for d, hits in observed.items()}
+            execute_step(instance, profile, step, process, output, take+'-focus-retry', radius, True, centers)
+        elif all(passed.values()) and site == 'tower':
+            low = min(h['z'] for hits in observed.values() for h in hits)
+            high = max(h['z'] for hits in observed.values() for h in hits)
+            poses = [r.split()[1:6] for r in lines[2:]]
+            for label, target_z in (('near', low-12), ('middle', (low+high)/2), ('far', high+12)):
+                target = min(poses, key=lambda p: abs(float(p[2])-target_z))
+                commands = [f'cmd time set 6000', f'distance {radius}', 'cmd tp @a '+' '.join(target),
+                            'wait 6', f'owner {point}']
+                take_shot(instance, f'{name}-hold-{label}', commands, process)
 
 
 DEFAULT_PROBE = Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/visualflight.jar')
 
 
-def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE):
+def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE, compact=False):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
@@ -385,7 +457,7 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
                     if step.stem.split('-',1)[1] in skip:
                         continue
                     print(f'{instance.name} {step.name}', flush=True)
-                    execute_step(instance, profile, step, process, reader, take, radius)
+                    execute_step(instance, profile, step, process, reader, take, radius, compact)
         finally:
             if process.poll() is None:
                 wait_for(lambda: not (instance/'queue.txt').exists(), process, 30, 'command consumption')
@@ -406,6 +478,7 @@ if __name__ == '__main__':
     run.add_argument('directory', type=Path)
     run.add_argument('sessions', nargs='+', metavar='PROFILE=INSTANCE')
     run.add_argument('--probe', type=Path, default=DEFAULT_PROBE, help='Trace companion to install in this instance.')
+    run.add_argument('--compact-edges', action='store_true', help='Use actual flight telemetry to center consecutive PNG windows.')
     run.add_argument('--first', help='Start at this named step, inclusive.')
     run.add_argument('--last', help='End at this named step, inclusive.')
     run.add_argument('--take', help='Suffix for a repeat capture, e.g. r2. Keeps earlier evidence.')
@@ -424,4 +497,4 @@ if __name__ == '__main__':
         if args.take and not re.fullmatch(r'[A-Za-z0-9-]+',args.take):
             parser.error('Use letters, numbers or hyphens in --take')
         for session in args.sessions:
-            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip,args.probe)
+            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip,args.probe,args.compact_edges)
