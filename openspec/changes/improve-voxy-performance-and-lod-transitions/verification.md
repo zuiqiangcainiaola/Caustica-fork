@@ -46,6 +46,8 @@ DLSS-RR 原路回程时，宏面持续驻留。任务 39831 在第 1717 帧发�
 
 ### 256 档飞行中间接光照的实际工作量
 
+11 月 27 日晚的有效普通包单对测试采用同一路线和冻结快照。`d97a729` 到 `cbe2cce` 的 P95 为 11.0451 → 11.0872 ms（+0.38%），P99 为 11.8004 → 12.3638 ms（+4.77%），两版均无超过 50 ms 的帧。16.7 ms 内的帧占比为 99.770% → 99.706%，33.3 ms 内为 99.990% → 100.000%，整机显存峰值为 2258 → 2767 MiB。两趟起飞前与回程后五处地标均实际驻留。路线 GPU 利用率中位数都是 100%，核心时钟中位数为 2145 → 2085 MHz。该包本次未达到 256 档 P95 的 10% 降幅，正式三档及长跑还需按同一最终包测量。[普通包配对、原始实例和设置](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/ordinary-cbe2cce-comparison.json)
+
 11 月 27 日的普通包 `6dabc1b` 跑完全程 96 秒，9,500 个呈现间隔的 P95 为 11.055 ms、P99 为 12.353 ms，0 个超过 50 ms，最长 38.582 ms。当天的 `d97a729` 飞行中有一次窗口恢复及一次失败呈现，配对差值留空。两版起飞前和回原点后五处地标均由 Voxy 瓦片驻留，末次记录待办为零。[逐次结果、GPU 温度与中断记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/ordinary-6dabc1b-comparison.json)
 
 在同机同路线的分段计时包中，`d97a729` 到 `1c21512` 的飞行期间间接光照 GPU 中位数由 4.200 升至 4.679 ms，主射线由 1.332 降至 1.204 ms。另启动两个独立客户端，仅在选定帧的稀疏像素上统计实际进入的着色分支。两版共 242 条记录通过计数守恒检查。候选整趟的局部光源网格命中比例由 11.69% 升至 43.31%，每像素局部候选数从 0.330 升至 1.254，12 个时段全部增加。间接阴影射线由每像素 2.435 升至 2.573，其中水下定向散射采样由 1.877 升至 1.987。后续单变量对照使用同一材质和路程，测量局部光源读取和水中投影的实际耗时。[GPU 分段对照](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/six-diagnostics.md) · [逐时段采样与守恒检查](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/indirect-work-results.md)
