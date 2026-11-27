@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from prepare import ROOT, suite, use_local_temp, validate_client
+from prepare import instance_folder, suite, use_local_temp, validate_client
 
 
 def stationary_frames(client, step, profile, process, log, suffix):
@@ -43,9 +43,9 @@ def stationary_frames(client, step, profile, process, log, suffix):
         suite.wait_for(lambda: suite.png_done(frame), process, 30, str(frame))
 
 
-def run(version, profile, mode, take, first, last):
+def run(version, profile, mode, take, first, last, instance_set=None):
     use_local_temp()
-    folder = ROOT / version
+    folder = instance_folder(version, instance_set)
     receipt = json.loads((folder / "inputs.json").read_text())
     client = folder / f"{profile}-{mode}"
     validate_client(client, client, profile, mode, receipt["sha256"], receipt["flight_probe_sha256"],
@@ -104,6 +104,7 @@ if __name__ == "__main__":
     parser.add_argument("--profile", choices=("both", "light", "off"), default="both")
     parser.add_argument("--first", help="Optional first step in a single profile")
     parser.add_argument("--last", help="Optional last step in a single profile")
+    parser.add_argument("--instance-set", help="Use a separately prepared instance set")
     args = parser.parse_args()
     if not all(re.fullmatch("[0-9a-f]{7,40}", v) for v in args.versions):
         parser.error("Specify prepared revisions")
@@ -116,4 +117,4 @@ if __name__ == "__main__":
     for mode in modes:
         for version in args.versions:
             for profile in profiles:
-                run(version, profile, mode, args.take, args.first, args.last)
+                run(version, profile, mode, args.take, args.first, args.last, args.instance_set)

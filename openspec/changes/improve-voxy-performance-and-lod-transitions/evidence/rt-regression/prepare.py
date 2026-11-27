@@ -34,6 +34,12 @@ PACKS = {
 }
 
 
+def instance_folder(version, instance_set=None):
+    if instance_set is not None and not re.fullmatch("[a-zA-Z0-9-]+", instance_set):
+        raise ValueError("Use an alphanumeric instance-set label with optional hyphens")
+    return ROOT / (version + "-" + instance_set if instance_set else version)
+
+
 def use_local_temp():
     temp = ROOT / "tmp"
     temp.mkdir(parents=True, exist_ok=True)
@@ -135,7 +141,7 @@ def validate_client(directory, destination, profile, mode, product_hash, flight_
             raise FileNotFoundError(path)
 
 
-def prepare(version, jar, sha, cell_handoff=False, command_probe=None, flight_probe=None):
+def prepare(version, jar, sha, cell_handoff=False, command_probe=None, flight_probe=None, instance_set=None):
     check_hash(jar, sha)
     check_hash(SNAPSHOT, SNAPSHOT_SHA)
     probe, flight_sha = (CELL_FLIGHT, CELL_FLIGHT_SHA) if cell_handoff else (FLIGHT, FLIGHT_SHA)
@@ -149,8 +155,8 @@ def prepare(version, jar, sha, cell_handoff=False, command_probe=None, flight_pr
     if command_probe is not None:
         command_probe = command_probe.resolve()
         command_sha = digest(command_probe)
-    destination = ROOT / version
-    staging = ROOT / (version + ".preparing")
+    destination = instance_folder(version, instance_set)
+    staging = destination.with_name(destination.name + ".preparing")
     if destination.exists():
         raise FileExistsError(destination)
     use_local_temp()
@@ -197,7 +203,7 @@ def prepare(version, jar, sha, cell_handoff=False, command_probe=None, flight_pr
                     raise ValueError(f"World copy differs: {client}")
                 validate_client(client, final, profile, mode, sha, flight_sha, command_sha)
                 print(f"{version} {name}: {len(members)} files {tree.hexdigest()}", flush=True)
-    receipt = dict(version=version, jar=str(jar.resolve()), sha256=sha, snapshot=str(SNAPSHOT),
+    receipt = dict(version=version, instance_set=instance_set, jar=str(jar.resolve()), sha256=sha, snapshot=str(SNAPSHOT),
                    snapshot_sha256=SNAPSHOT_SHA, world_files=len(members), world_sha256=tree.hexdigest(),
                    command_probe=str(command_probe) if command_probe else None, command_probe_sha256=command_sha,
                    flight_probe=str(probe), flight_probe_sha256=flight_sha, cell_handoff=cell_handoff)
@@ -214,12 +220,15 @@ if __name__ == "__main__":
     parser.add_argument("--cell-handoff", action="store_true", help="Use the occupied-cell owner probe and add its coast replay")
     parser.add_argument("--command-probe", type=Path, help="Use a locally validated command-probe JAR")
     parser.add_argument("--flight-probe", type=Path, help="Use a matched occupied-cell Flight probe JAR")
+    parser.add_argument("--instance-set", help="Prepare a separate frozen-world copy for this revision")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version):
         parser.error("Use the locked Git revision")
     if args.version in PACKS and args.jar is None and args.sha256 is None and not args.cell_handoff:
-        prepare(args.version, *PACKS[args.version], command_probe=args.command_probe, flight_probe=args.flight_probe)
+        prepare(args.version, *PACKS[args.version], command_probe=args.command_probe,
+                flight_probe=args.flight_probe, instance_set=args.instance_set)
     elif args.version not in PACKS and args.jar and re.fullmatch("[0-9a-fA-F]{64}", args.sha256 or ""):
-        prepare(args.version, args.jar, args.sha256.lower(), args.cell_handoff, args.command_probe, args.flight_probe)
+        prepare(args.version, args.jar, args.sha256.lower(), args.cell_handoff, args.command_probe,
+                args.flight_probe, args.instance_set)
     else:
         parser.error("Use a known revision or supply the final JAR and its locked SHA-256")
