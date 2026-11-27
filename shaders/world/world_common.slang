@@ -130,6 +130,7 @@ public static const uint TERRAIN_PRIM_VOXY = 4u;
 public static const uint TERRAIN_PRIM_VOXY_WATER = 8u;
 public static const uint TERRAIN_PRIM_VOXY_MASKED = 16u;
 public static const uint TERRAIN_PRIM_VOXY_TEXTURED = 32u;
+public static const uint TERRAIN_PRIM_VOXY_GLASS = 256u;
 
 // Largest finite half. The payload's half3 lanes carry HDR values (sky radiance most of all), so
 // producers clamp to this instead of letting the conversion round up to +inf.

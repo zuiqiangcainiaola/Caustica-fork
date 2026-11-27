@@ -169,6 +169,8 @@ final class VoxyWorldTerrain extends VoxyTerrain {
                     plan, records::voxel, records::face);
             var shape = new VoxyMacroShape(sx << 4, sy << 4, sz << 4, grid, solids.pitch(), plan,
                     pages::cell, records::voxel, Mapper::isAir, pages::containsPanes);
+            var panes = solids.pitch() == 1
+                    ? new VoxyMacroPanes(sx << 4, sy << 4, sz << 4, records, pages::loadedPanes) : null;
             var packed = VoxySurface.mesh(64 / grid, grid, true, waterMaterial, (x, y, z) -> {
                 int dx = x * grid, dz = z * grid;
                 int bx = (sx << 4) + dx, by = (sy << 4) + y * grid, bz = (sz << 4) + dz;
@@ -180,7 +182,7 @@ final class VoxyWorldTerrain extends VoxyTerrain {
                 if (fraction == 0) return a;
                 int b = pages.surface(fine + 1, bx, by, bz, grid);
                 return VoxyLodTile.blendCells(a, b, fraction, bx >> fine, by >> fine, bz >> fine);
-            }, solids, shape);
+            }, solids, shape, panes);
             return new RtTerrainMesher.CpuSection(packed, null);
         } finally {
             engine.releaseRef();
@@ -221,6 +223,11 @@ final class VoxyWorldTerrain extends VoxyTerrain {
 
         boolean containsPanes(int x, int y, int z) {
             cell(1, x, y, z);
+            return loadedPanes(x, y, z);
+        }
+
+        // Roof refinement only uses pane indexes from color pages the existing mesh already needed.
+        boolean loadedPanes(int x, int y, int z) {
             int slot = ((x >> 6) & 3) | (((z >> 6) & 3) << 2) | (((y >> 6) & 3) << 4);
             return (paneSections[slot] & paneSectionBit(x >> 1, y >> 1, z >> 1)) != 0;
         }
