@@ -9,7 +9,7 @@ import sys
 
 from PIL import Image, ImageStat
 
-from prepare import BUILD, ROOT, VISUALS, use_local_temp
+from prepare import BUILD, VISUALS, instance_folder, use_local_temp
 
 
 def representative_shadow(path):
@@ -67,14 +67,15 @@ if __name__ == "__main__":
     parser.add_argument("--motion-take", action="append", default=[], metavar="SITE=TAKE",
                         help="Use the separate capture suffix of a resumed motion route")
     parser.add_argument("--encode", action="store_true", help="Encode raw PNGs at their actual frame timestamps")
+    parser.add_argument("--instance-set", help="Read a separately prepared instance set")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{7,40}", args.version) or not re.fullmatch("[a-zA-Z0-9-]+", args.take):
         parser.error("Use the prepared revision and recorded take label")
     if not all(re.fullmatch(r"(coast|sun|wall|coast-reflection|coast-cells)=[A-Za-z0-9-]+", pair) for pair in args.motion_take):
         parser.error("Use SITE=TAKE for each resumed route")
-    folder = ROOT / args.version
+    folder = instance_folder(args.version, args.instance_set)
     if args.encode:
         use_local_temp()
-    elif not folder.exists() and args.version == "d97a729":
+    elif not folder.exists() and args.version == "d97a729" and not args.instance_set:
         folder = BUILD / "voxy-rt-d" / args.version
     review(folder, args.mode, args.take, dict(pair.split("=") for pair in args.motion_take), args.encode)

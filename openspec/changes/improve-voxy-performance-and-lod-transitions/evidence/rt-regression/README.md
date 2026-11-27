@@ -34,6 +34,24 @@ python -B "$d/run.py" $revision --take final1
 
 [东岸单元往返](22-coast-cells-raw.flight) 在原 21 项有模组机位之后执行。从 X=−27294.5 走至 −27462.5，再原路返回，固定 Y=92、Z=36316.5、yaw=90°、pitch=19°、时间 6000。两程均在 X=−27332.5 和 −27416.5 各停 3 秒。两水点各跟踪 6 个相隔 4 格的占用位置。以原版视距 3 和两网格均驻留为前提，连续水、窄岸两个停点各自预计为 4 个细网格单元和 2 个宏网格单元。实际发布来源按主渲染帧 TSV 判定，原图按同一帧号关联。X=−27504、Z=36324 和 36328 在冻结区段 Y=62 分别是草方块和石头，可作为岸线参照。原机位和无模组队列均沿用基线。
 
+## 6dabc1b 统一包与东岸短批
+
+四个独立客户端、输入收据和队列均在 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/6dabc1b`。SHA-256 为 `bc764bd38da45be6496750282b9ef726bde521931e73fc430fa579842e10c7a2`。每份实例逐项核对了冻结存档的 814 个文件。有模组 22 项，无模组 6 项，队列文件与 `1c73570` 逐字节一致。[上一轮 RR 证据](1c73570-rr.md)
+
+修正的 [命令探针](surface-probe/Owner.java) 在旧接口向 `meshTile` 传入当期材质注册表的水材质 ID。在新接口使用生产路径的 `VoxyFaceMaterials` 和已发布宏计划，垂直求交后记录高度、材质标志和网格计划。读数是依计划重建的宏网格高度，屏幕相同点的实际归属应同时核对 Flight TSV。近端由原版或记录细网格接手时，宏网格读数只作宏端对照。离线测试用基线和两个候选的实际类，各自验证分派和对存储接口的调用，水位与两个网格的画面仍待实机。[探针验证记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/surface-probe/verification.json)
+
+上一轮已取得两种模式的全部 12 条高度和六张原图。原生近端因暂停退出缺少逐帧驻留。总控放行后，在 D 工作树用 `shore2` 单独补该机位，再从 `D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/6dabc1b-full` 的四份冻结副本跑整套回归。两组仍使用同一 JAR 和探针。旧上限内外倒影、阴影和东岸交接均复用原机位。[水位阶段记录](6dabc1b-shore.md)
+
+```powershell
+$d = 'openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/rt-regression'
+python -B "$d/run.py" 6dabc1b --mode native --profile light --first bank-near --last bank-near --take shore2
+python -B "$d/run.py" 6dabc1b --instance-set full --mode rr --take final1
+python -B "$d/run.py" 6dabc1b --instance-set full --mode native --take final1
+```
+
+若替换统一包，将实际 JAR 和 SHA-256 传给 `prepare.py`，并传已经验证的 `--command-probe`、`--cell-handoff` 及对应的 `--flight-probe`。用 `--instance-set full` 把完整回归准备到各自的冻结副本，采集和 `observe.py` 均传同一个标签。可先用 `python -B "$d/surface-probe/build.py" --product $jar` 核对同一分派入口。
+
+
 ## 机位与读数
 
 - **近墙。** 朝东从 `(-27760.5,115,36435.5)` 横移至 Z=36455.5 并返回。归档实例 `build/voxy-phase2/release-on` 在 X=−27753、Y=104..128、Z=36449..36462 有一面 350 块的实心石砖墙；在冻结世界逐块读取，同一区域全部为空气。进 D 副本后，队列按原位置填入石砖。末端视线先碰到 `(-27753,115,36455)` 的墙，墙后树林的观测点为 `(-27593,90,36455)`。观察中央树林被挡和移回后重现，同时读取墙段和后方地形的实际发布来源。画面左缘的高楼保留为参照。[归档近墙实测](../../../archive/2026-11-24-extend-voxy-lod-range/verification.md)
