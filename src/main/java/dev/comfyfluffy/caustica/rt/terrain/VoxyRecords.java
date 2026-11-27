@@ -24,7 +24,7 @@ import java.util.IdentityHashMap;
 import java.util.function.IntFunction;
 
 /** A mesh job's recorded blocks, including their actual state, biome and packed light. */
-final class VoxyRecords implements RtRainView, AutoCloseable {
+final class VoxyRecords implements RtRainView, VoxyMacroPanes.Records, AutoCloseable {
     static final long ABSENT = -1L;
     private static final int WIDTH = 18; // a 16³ section and its face-culling/fluid neighbours
 
@@ -68,8 +68,27 @@ final class VoxyRecords implements RtRainView, AutoCloseable {
                 : section._unsafeGetRawDataArray()[WorldSection.getIndex(cx & 31, cy & 31, cz & 31)];
     }
 
+    @Override public long get(int lod, int x, int y, int z) {
+        return voxel(lod, x, y, z);
+    }
+
+    @Override public VoxyFaceMaterials.Pane roofPane(long voxel) {
+        return voxel == ABSENT || Mapper.isAir(voxel) ? null
+                : materials.pane(mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)));
+    }
+
+    @Override public boolean dry(long voxel) {
+        return voxel != ABSENT && (Mapper.isAir(voxel)
+                || mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)).getFluidState().isEmpty());
+    }
+
+    @Override public boolean thinRoofCap(long voxel) {
+        return voxel != ABSENT && !Mapper.isAir(voxel)
+                && materials.thinCap(mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)));
+    }
+
     /** Material ID in bits 32..63 and the model's 24-bit RGB tint below it, or -1 if unresolved. */
-    long face(long voxel, int x, int y, int z, int axis, int sign) {
+    @Override public long face(long voxel, int x, int y, int z, int axis, int sign) {
         if (voxel == ABSENT || Mapper.isAir(voxel)) return -1L;
         var state = mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel));
         if (state.getRenderShape() != RenderShape.MODEL) return -1L;

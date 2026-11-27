@@ -11,13 +11,15 @@ final class VoxySurface {
     // The uploader needs a nonempty VkBuffer. Masked tiles publish fineMask in its address
     // lane and project sprite UVs in the shader, so per-triangle UVs would never be read.
     private static final float[] MASKED_UV_PLACEHOLDER = {0f};
+    private static final long THIN_PANE = Long.MIN_VALUE;
+    private static final int GLASS_FLAG = 256; // TERRAIN_PRIM_VOXY_GLASS in world_common.slang
     private final int scale;
     private final boolean coverageMask;
     private final int waterMaterial;
     private boolean emitsWater;
     private int[][] positionRows;
     private int rowWidth, pitchShift;
-    private Long2IntOpenHashMap waterPositions;
+    private Long2IntOpenHashMap waterPositions, panePositions;
 
     private void sharePositions(int span, int pitch) {
         pitchShift = Integer.numberOfTrailingZeros(pitch);
@@ -58,6 +60,12 @@ final class VoxySurface {
 
     static RtTerrainMesher.PackedSection mesh(int size, int scale, boolean coverageMask, int waterMaterial,
                                                Voxels voxels, VoxyMacroFaces solids, VoxyMacroShape shape) {
+        return mesh(size, scale, coverageMask, waterMaterial, voxels, solids, shape, null);
+    }
+
+    static RtTerrainMesher.PackedSection mesh(int size, int scale, boolean coverageMask, int waterMaterial,
+                                               Voxels voxels, VoxyMacroFaces solids, VoxyMacroShape shape,
+                                               VoxyMacroPanes panes) {
         int side = size + 2, plane = side * side;
         // Include the six neighbour planes to cull faces shared with adjacent sections.
         int[] cells = new int[side * plane];
@@ -78,7 +86,7 @@ final class VoxySurface {
         var result = new VoxySurface(scale, coverageMask, waterMaterial);
         if (solids != null) result.sharePositions(size * scale, solids.pitch());
         int[] stride = {1, plane, side};
-        if (solids != null && hasSolids) result.emitMacroSolids(cells, size, stride, solids, shape);
+        if (solids != null && hasSolids) result.emitMacroSolids(cells, size, stride, solids, shape, panes);
         if (hasWater || solids == null) result.emitCells(cells, size, stride, solids == null);
         int count = result.indices.size() / 3;
         if (count == 0) return null;
@@ -124,7 +132,7 @@ final class VoxySurface {
         }
     }
 
-    private void emitMacroSolids(int[] cells, int size, int[] stride, VoxyMacroFaces solids, VoxyMacroShape shape) {
+    private void emitMacroSolids(int[] cells, int size, int[] stride, VoxyMacroFaces solids, VoxyMacroShape shape, VoxyMacroPanes roof) {
         int pitch = solids.pitch(), n = scale / pitch, faceSize = size * n;
         int[] step = {1, n * n, n};
         long full = -1L >>> (64 - n * n * n);
@@ -160,6 +168,22 @@ final class VoxySurface {
                     }
                     occupied[i] = bits;
                 }
+        var occupancy = roof == null ? null : new VoxyMacroPanes.Occupancy() {
+            private int index(int x, int y, int z) {
+                return x / n + 1 + stride[1] * (y / n + 1) + stride[2] * (z / n + 1);
+            }
+
+            @Override public boolean solid(int x, int y, int z) {
+                int bit = x % n + (z % n) * n + (y % n) * n * n;
+                return (occupied[index(x, y, z)] & (1L << bit)) != 0;
+            }
+
+            @Override public int color(int x, int y, int z) {
+                return cells[index(x, y, z)];
+            }
+        };
+        var panes = roof == null ? null : roof.select(occupancy, solids);
+        boolean hasPanes = panes != null && !panes.isEmpty();
         long[][] masks = new long[n][faceSize * faceSize];
         for (int axis = 0; axis < 3; axis++) {
             int au = (axis + 1) % 3, av = (axis + 2) % 3, shift = step[axis];
@@ -185,6 +209,22 @@ final class VoxySurface {
                                 visible &= visible - 1;
                                 int d = (bit / shift) % n, su = u * n + (bit / step[au]) % n;
                                 int sv = v * n + (bit / step[av]) % n;
+                                if (hasPanes) {
+                                    int localD = slice * n + d;
+                                    int x = axis == 0 ? localD : axis == 1 ? sv : su;
+                                    int y = axis == 0 ? su : axis == 1 ? localD : sv;
+                                    int z = axis == 0 ? sv : axis == 1 ? su : localD;
+                                    var pane = VoxyMacroPanes.get(panes, x, y, z);
+                                    if (pane != null) {
+                                        // Edge faces have fractional width and are emitted with the solid joins.
+                                        if (pane.axis() == axis) {
+                                            masks[d][sv * faceSize + su] = THIN_PANE
+                                                    | VoxyMacroPanes.face(pane.material(axis, sign), 0xffffff);
+                                            used |= 1 << d;
+                                        }
+                                        continue;
+                                    }
+                                }
                                 // Project into the occupied run behind this face. Stop at
                                 // the next gap so a recessed window cannot paint a nearer wall.
                                 int depth = sign > 0 ? d + 1 : n - d;
@@ -205,6 +245,23 @@ final class VoxySurface {
                         emitPlane(masks[d], faceSize, axis, slice * scale + d * pitch, pitch, sign, pitch);
                     }
                 }
+            }
+        }
+        if (hasPanes) {
+            var strips = roof.strips(panes, occupancy);
+            for (int i = 0; i < strips.size();) {
+                var strip = strips.get(i++);
+                int end = strip.start() + 1;
+                while (i < strips.size() && strips.get(i).start() == end && strip.samePlane(strips.get(i))) {
+                    i++;
+                    end++;
+                }
+                int tangent = (strip.axis() + 1) % 3;
+                float lo = strip.low() / 16f, hi = strip.high() / 16f;
+                boolean narrowU = tangent == strip.across();
+                fractionalQuad(strip.axis(), strip.sign(), strip.plane(),
+                        narrowU ? lo : strip.start(), narrowU ? strip.start() : lo,
+                        narrowU ? hi : end, narrowU ? end : hi, strip.face(), strip.glass());
             }
         }
     }
@@ -233,6 +290,11 @@ final class VoxySurface {
             v *= pitch;
             width *= pitch;
             height *= pitch;
+            if (face < 0) {
+                fractionalQuad(axis, sign, d - sign * 7f / 16, u, v, u + width, v + height,
+                        face & Long.MAX_VALUE, true);
+                continue;
+            }
             int bottomY = axis == 0 ? u : axis == 1 ? start : v;
             int topY = bottomY + (axis == 0 ? width : axis == 1 ? depth : height);
             float drop = water ? scale - (color >>> 24) / 9f : 0;
@@ -244,20 +306,50 @@ final class VoxySurface {
             int b = vertex(axis, d, u + width, v, bottomY, topY, lift, drop);
             int c = vertex(axis, d, u + width, v + height, bottomY, topY, lift, drop);
             int e = vertex(axis, d, u, v + height, bottomY, topY, lift, drop);
-            indices.add(a); indices.add(sign > 0 ? b : e); indices.add(c);
-            indices.add(a); indices.add(c); indices.add(sign > 0 ? e : b);
-            for (int tri = 0; tri < 2; tri++) {
-                for (int n = 0; n < 3; n++) material.add(n == axis ? sign : 0);
-                material.add(0);
-                material.add(((color >>> 16) & 255) / 255f);
-                material.add(((color >>> 8) & 255) / 255f);
-                material.add((color & 255) / 255f);
-                material.add(0);
-                material.add(Float.intBitsToFloat(materialId));
-                material.add(Float.intBitsToFloat(flags));
-                material.add(0);
-                material.add(0);
-            }
+            emitQuad(axis, sign, a, b, c, e, color, flags, materialId);
+        }
+    }
+
+    private void fractionalQuad(int axis, int sign, float d, float u, float v, float endU, float endV,
+                                long face, boolean glass) {
+        int a = fractionalVertex(axis, d, u, v);
+        int b = fractionalVertex(axis, d, endU, v);
+        int c = fractionalVertex(axis, d, endU, endV);
+        int e = fractionalVertex(axis, d, u, endV);
+        int flags = 4 | 16 | 32 | (glass ? GLASS_FLAG : 0);
+        emitQuad(axis, sign, a, b, c, e, (int)face, flags, (int)(face >>> 32) - 1);
+    }
+
+    private int fractionalVertex(int axis, float d, float u, float v) {
+        float x = axis == 0 ? d : axis == 1 ? v : u;
+        float y = axis == 0 ? u : axis == 1 ? d : v;
+        float z = axis == 0 ? v : axis == 1 ? u : d;
+        if (x == (int)x && y == (int)y && z == (int)z)
+            return vertex(axis, (int)d, (int)u, (int)v, 0, 0, 0, 0);
+
+        if (panePositions == null) panePositions = new Long2IntOpenHashMap();
+        long key = ((long)(x * 16) << 22) | ((long)(y * 16) << 11) | (long)(z * 16);
+        int vertex = vertices.size() / 3;
+        int existing = panePositions.putIfAbsent(key, vertex + 1);
+        if (existing != 0) return existing - 1;
+        vertices.add(x); vertices.add(y); vertices.add(z);
+        return vertex;
+    }
+
+    private void emitQuad(int axis, int sign, int a, int b, int c, int e, int color, int flags, int materialId) {
+        indices.add(a); indices.add(sign > 0 ? b : e); indices.add(c);
+        indices.add(a); indices.add(c); indices.add(sign > 0 ? e : b);
+        for (int tri = 0; tri < 2; tri++) {
+            for (int n = 0; n < 3; n++) material.add(n == axis ? sign : 0);
+            material.add(0);
+            material.add(((color >>> 16) & 255) / 255f);
+            material.add(((color >>> 8) & 255) / 255f);
+            material.add((color & 255) / 255f);
+            material.add(0);
+            material.add(Float.intBitsToFloat(materialId));
+            material.add(Float.intBitsToFloat(flags));
+            material.add(0);
+            material.add(0);
         }
     }
 

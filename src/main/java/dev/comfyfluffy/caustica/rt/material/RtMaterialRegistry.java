@@ -663,7 +663,11 @@ public final class RtMaterialRegistry {
 
         /** Projected faces have no vertex UVs to locate an unregistered sprite in the block atlas. */
         public int resolveProjectedFace(TextureAtlasSprite sprite, BlockState state) {
-            return ids.containsKey(sprite) ? resolve(sprite, state, false) : -1;
+            return resolveProjectedFace(sprite, state, false);
+        }
+
+        public int resolveProjectedFace(TextureAtlasSprite sprite, BlockState state, boolean glass) {
+            return ids.containsKey(sprite) ? resolve(sprite, state, glass) : -1;
         }
 
         public int resolve(TextureAtlasSprite sprite, BlockState state, boolean glass) {

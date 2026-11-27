@@ -54,6 +54,20 @@ void transmitWaterShadow(inout Payload payload, float3 tint) {
     IgnoreHit();
 }
 
+// Shadow transmission uses the resource-epoch sprite average. Multiple glass
+// surfaces compound the same Beer–Lambert attenuation for recorded and macro glass.
+void transmitTerrainGlassShadow(inout Payload payload, TerrainPrim pr) {
+    MaterialHeader materialHeader = ConstPtr<MaterialHeader>(pc.materialTableAddr)[pr.materialId];
+    float3 avgColor = max(materialHeader.average.rgb * pr.tint.rgb,
+            float3(1.0e-3, 1.0e-3, 1.0e-3));
+    float3 colorExtinction = max(-log(avgColor), float3(0.0, 0.0, 0.0));
+    // The neutral floor is a flat per-hit dimming, NOT scaled by alpha: vanilla clear glass has a low
+    // natural alpha, so folding it into the alpha-scaled term crushed it to near-zero for exactly the
+    // white/clear-glass case it's meant to cover.
+    payload.albedo *= half3(exp(-colorExtinction * materialHeader.average.a - TRANSLUCENT_NEUTRAL_EXTINCTION));
+    IgnoreHit();
+}
+
 // The two resident BLASes use the same occupied 4-block cell, its persistent tile seed and
 // the primary camera, including during secondary and shadow traversal. The ownership boundary
 // is independent of pixel, sample, frame number and ray direction.
@@ -156,26 +170,11 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
         return;
     }
 
-    // Translucent radiance rays use a closest-hit-only SBT record; shadow rays tint and pass through here.
-    // This doesn't touch the atlas at all: a shadow ray only needs the pane's overall tint/opacity, so
-    // MaterialHeader carries a precomputed whole-sprite average {r,g,b,a}; per-primitive biome tint is
-    // applied here. The average is compiled once per resource epoch rather than copied per triangle.
-    //
-    // Modeled as Beer-Lambert absorption (matching the water medium in world.rgen): a per-channel
-    // extinction derived from how dark the average is, scaled by the average alpha (how much of the
-    // sprite is glass-colorant vs. see-through frame), so saturated panes darken transmitted light
-    // non-linearly. Multiplying into payload.albedo compounds correctly across stacked panes.
+    // Ordinary translucents have a closest-hit-only SBT record for radiance rays.
     if (bucket == BUCKET_TRANSLUCENT) {
         TerrainPrim pr = ConstPtr<TerrainPrim>(sec.primAddr)[tri];
-        MaterialHeader materialHeader = ConstPtr<MaterialHeader>(pc.materialTableAddr)[pr.materialId];
-        float3 avgColor = max(materialHeader.average.rgb * pr.tint.rgb,
-                float3(1.0e-3, 1.0e-3, 1.0e-3));
-        float3 colorExtinction = max(-log(avgColor), float3(0.0, 0.0, 0.0));
-        // The neutral floor is a flat per-hit dimming, NOT scaled by alpha: vanilla clear glass has a low
-        // natural alpha, so folding it into the alpha-scaled term crushed it to near-zero for exactly the
-        // white/clear-glass case it's meant to cover.
-        payload.albedo *= half3(exp(-colorExtinction * materialHeader.average.a - TRANSLUCENT_NEUTRAL_EXTINCTION));
-        IgnoreHit();
+        transmitTerrainGlassShadow(payload, pr);
+        return;
     }
 
     TerrainPrim cutout = ConstPtr<TerrainPrim>(sec.primAddr)[tri];
@@ -193,6 +192,9 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
         if ((cutout.flags & TERRAIN_PRIM_VOXY_WATER) != 0u
                 && (RayFlags() & RAY_FLAG_SKIP_CLOSEST_HIT_SHADER) != 0u)
             transmitWaterShadow(payload, cutout.tint.rgb);
+        if ((cutout.flags & TERRAIN_PRIM_VOXY_GLASS) != 0u
+                && (RayFlags() & RAY_FLAG_SKIP_CLOSEST_HIT_SHADER) != 0u)
+            transmitTerrainGlassShadow(payload, cutout);
         return;
     }
 

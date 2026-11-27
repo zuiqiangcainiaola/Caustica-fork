@@ -58,6 +58,64 @@ class VoxyMacroShapeTest {
         assertEquals(-1L, missing.occupied(1, 0, 0, -1L));
     }
 
+    @Test void roofPaneUsesItsThinFacesAndPreservesTheAdjoiningSolid() {
+        long glass = 1L << 27, post = 2L << 27, cap = 3L << 27;
+        int[] projected = {10, 10, 10, 10, 10, 10};
+        int[] dielectric = {20, 20, 20, 20, 20, 20};
+        var pane = new VoxyFaceMaterials.Pane(2, projected, dielectric);
+        var records = new VoxyMacroPanes.Records() {
+            public long get(int lod, int x, int y, int z) {
+                if (z != 10) return 0;
+                if (x == 10 && y == 10) return glass;
+                if (x == 11 && y == 10) return post;
+                return x == 10 && y == 11 ? cap : 0;
+            }
+
+            public long face(long voxel, int x, int y, int z, int axis, int sign) {
+                return voxel == 0 ? -1L : ((9L + (voxel >> 27)) << 32) | 0xffffffL;
+            }
+
+            public VoxyFaceMaterials.Pane roofPane(long voxel) { return voxel == glass ? pane : null; }
+            public boolean dry(long voxel) { return true; }
+            public boolean thinRoofCap(long voxel) { return voxel == cap; }
+        };
+        var plan = stable(1);
+        VoxyMacroShape.Cells cells = (level, x, y, z) -> (x >> 1) == 5 && (y >> 1) == 5 && (z >> 1) == 5 ? SOLID : 0;
+        var faces = new VoxyMacroFaces(0, 0, 0, 2, 4, plan, records, records);
+        var shape = new VoxyMacroShape(0, 0, 0, 2, 1, plan, cells, records, v -> v == 0);
+        var panes = new VoxyMacroPanes(0, 0, 0, records, (x, y, z) -> x == 0 && y == 0 && z == 0);
+        var mesh = VoxySurface.mesh(32, 2, true, 0, (x, y, z) -> cells.get(1, x * 2, y * 2, z * 2),
+                faces, shape, panes);
+        int broadFaces = 0, postStrips = 0;
+        for (int t = 0; t < mesh.indices().length / 3; t++) {
+            int material = Float.floatToRawIntBits(mesh.material()[12 * t + 8]);
+            int flags = Float.floatToRawIntBits(mesh.material()[12 * t + 9]);
+            float signZ = mesh.material()[12 * t + 2], signX = mesh.material()[12 * t];
+            if ((flags & 256) != 0 && signZ != 0) {
+                broadFaces++;
+                assertEquals(20, material);
+                for (int vertex = 0; vertex < 3; vertex++) {
+                    int p = 3 * mesh.indices()[3 * t + vertex];
+                    assertEquals(10.5f + signZ / 16, mesh.positions()[p + 2]);
+                }
+            }
+            if (material == 11 && signX < 0) {
+                postStrips++;
+                assertEquals(0, flags & 256);
+                float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
+                for (int vertex = 0; vertex < 3; vertex++) {
+                    int p = 3 * mesh.indices()[3 * t + vertex];
+                    assertEquals(11f, mesh.positions()[p]);
+                    min = Math.min(min, mesh.positions()[p + 2]);
+                    max = Math.max(max, mesh.positions()[p + 2]);
+                }
+                assertTrue(max <= 10 + 7f / 16 || min >= 10 + 9f / 16);
+            }
+        }
+        assertEquals(4, broadFaces);
+        assertEquals(4, postStrips);
+    }
+
     @Test void frozenL4RoofEmitsItsRecordedL2BoundaryInAllSixDirections() {
         // Cropped cell (-27888,176,36320). I/W/C/B/R are trapdoor, white concrete,
         // white carpet, light blue concrete and redstone wall torch. Each entry is 4³ blocks.
