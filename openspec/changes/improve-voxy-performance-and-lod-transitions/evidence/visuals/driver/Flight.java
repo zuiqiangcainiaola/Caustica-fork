@@ -99,6 +99,11 @@ public class Flight implements ClientModInitializer {
     private static final long VIDEO_SAMPLE_NS = 50_000_000L;
     private static long nextVideo;
     private static int lastLayoutLeg;
+    private static List<?> terrainTlas;
+    public static void rememberTerrainTlas(List<?> base) {
+        if (poses != null && name.startsWith("mosaic-near-cell-settle")) terrainTlas = base;
+    }
+
     // Non-timed route only. Real published records at the end of each stationary hold.
     private static void snapshotLayouts(Path dir, double eyeX, double eyeZ) throws IOException {
         if (ownsCell == null || !name.startsWith("mosaic-near-cell-settle") || leg >= poses.size()
@@ -117,6 +122,14 @@ public class Flight implements ClientModInitializer {
         var totals = new TreeMap<String, Totals>();
         int start = (int)read(terrain, "handoffStart");
         var late = new StringBuilder();
+        BitSet tracedSlots = null;
+        if (terrainTlas != null) {
+            tracedSlots = new BitSet();
+            for (Object instance : terrainTlas) {
+                if ((int)read(instance,"mask") != 0) tracedSlots.set((int)read(instance,"customIndex"));
+            }
+        }
+
         Set<?> queued = (Set<?>)read(terrain,"queuedReextract");
         Map<?,?> flying = (Map<?,?>)read(terrain,"inFlight");
         Set<?> loaded = (Set<?>)read(terrain,"loadedColumns");
@@ -161,13 +174,14 @@ public class Flight implements ClientModInitializer {
                 long column=((long)sx<<32)^(sz&0xffffffffL);
                 late.append('\t').append(desiredNow.contains(e.getKey())).append('\t').append(loaded.contains(column))
                         .append('\t').append(queued.contains(e.getKey())).append('\t').append(flying.containsKey(e.getKey()))
+                        .append('\t').append(tracedSlots == null ? "unknown" : tracedSlots.get((int)read(g,"slot")))
                         .append('\n');
             }
             totals.computeIfAbsent(group, k -> new Totals()).add((long)read(material,"size") / 48, distance);
         }
         Path detail = dir.resolve(name+"-outside-sections.tsv");
         if (!Files.exists(detail)) Files.writeString(detail,
-                "leg\tframe\teye_x\teye_z\tsx\tsy\tsz\tdistance\tcoverage\tpartner\ttriangles\tsolid\tcutout\tglass\twater\tdesired\tnative_column\tqueued_reextract\tin_flight\n",
+                "leg\tframe\teye_x\teye_z\tsx\tsy\tsz\tdistance\tcoverage\tpartner\ttriangles\tsolid\tcutout\tglass\twater\tdesired\tnative_column\tqueued_reextract\tin_flight\ttlas_traceable\n",
                 StandardOpenOption.CREATE_NEW);
         Files.writeString(detail, late, StandardOpenOption.APPEND);
         Path path = dir.resolve(name+"-layouts.tsv");
@@ -288,6 +302,6 @@ public class Flight implements ClientModInitializer {
             log.write(line+"\n");
             if(raw)Screenshot.grab(mc.gameDirectory,String.format(Locale.ROOT,"%s-%06d.png",name,number),mc.gameRenderer.mainRenderTarget(),1,m->{});
             number++;
-        }catch(IOException ex){throw new UncheckedIOException(ex);}
+        }catch(IOException ex){throw new UncheckedIOException(ex);}finally{terrainTlas=null;}
     }
 }
