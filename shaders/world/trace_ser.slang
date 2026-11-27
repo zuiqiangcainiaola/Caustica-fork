@@ -28,10 +28,11 @@ public void traceRadianceReordered(uint cullMask, float3 ro, float tmin, float3 
     // The hit object groups shader IDs first. Its SBT index then supplies the two-bit geometry/material
     // bucket ({solid, cutout, translucent, water}); terrain and entity record ranges are both multiples
     // of TERRAIN_BUCKETS, so the low bits have the same meaning. The high two bits describe path lifetime:
-    // pre-roulette, roulette-active, or guaranteed terminal after this hit.
+    // pre-roulette, roulette-active, or guaranteed terminal after this hit. The top bit groups water
+    // segments that can enter single-scattering integration.
     uint materialHint = hObj.GetShaderTableIndex() & (TERRAIN_BUCKETS - 1u);
     uint coherenceHint = (pathPhaseHint << 2u) | materialHint;
-    ReorderThread(hObj, coherenceHint, 4u);
+    ReorderThread(hObj, coherenceHint, 5u);
     payload = makeRadiancePayload(flags, rayCone);
     HitObject::Invoke(topLevelAS, hObj, payload);
 }

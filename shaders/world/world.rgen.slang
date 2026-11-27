@@ -84,6 +84,8 @@ public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVo
         // SER lifetime phase: keep paths that are not roulette-eligible, paths that may terminate via
         // roulette, and paths guaranteed to end at the bounce cap in separate coherence groups.
         uint pathPhaseHint = bounce >= maxBounces ? 2u : (bounce >= rrStart ? 1u : 0u);
+        // Group paths that can run the eight directional water visibility samples after the trace.
+        if (medium.current.water && waterFog && waterFogStrength > 0.0) pathPhaseHint |= 4u;
         traceRadianceReordered(bounce == 0 ? CULL_PRIMARY : CULL_SECONDARY, ro, 0.0, rd, WORLD_RAY_LIMIT,
                                showCelestial, rayConeWidth, rayConeSpread, pathPhaseHint);
 #else
@@ -434,20 +436,25 @@ void main() {
     uint spp = max(worldPush.spp, 1u);
     uint pixelIndex = dispatchIndex.y * dimensions.x + dispatchIndex.x;
     ConstPtr<PackedPathSegment> queue = ConstPtr<PackedPathSegment>(pc.pathQueueAddr);
-    float3 prefixRadiance = outImage[pix].xyz;
     float3 frameRadiance = float3(0.0, 0.0, 0.0);
     uint recordIndex = pixelIndex;
-    for (uint leaf = 0u; leaf < MAX_PATH_SEGMENTS; ++leaf) {
+    uint sampleIndex = 0u;
+    uint leaf = 0u;
+    while (leaf < MAX_PATH_SEGMENTS) {
         PackedPathSegment packed = queue[recordIndex];
-        PathSegment segment = unpackPathSegment(packed);
         bool airVolumeConsumed = (packed.pathFlags & PATH_AIR_VOLUME_CONSUMED) != 0u;
-        for (uint s = 0u; s < spp; ++s) {
-            frameRadiance += tracePath(segment, uint2(pix), s + leaf * spp, airVolumeConsumed);
+        frameRadiance += tracePath(unpackPathSegment(packed), dispatchIndex,
+                                   sampleIndex + leaf * spp, airVolumeConsumed);
+        ++sampleIndex;
+        if (sampleIndex == spp) {
+            // Read the immutable link after traversal so the packed record need not stay live.
+            uint nextRecord = queue[recordIndex].nextRecord;
+            if (nextRecord == PATH_NO_NEXT) break;
+            recordIndex = nextRecord;
+            sampleIndex = 0u;
+            ++leaf;
         }
-        if (packed.nextRecord == PATH_NO_NEXT) {
-            break;
-        }
-        recordIndex = packed.nextRecord;
     }
+    float3 prefixRadiance = outImage[pix].xyz;
     outImage[pix] = float4(prefixRadiance + frameRadiance / float(spp), 1.0);
 }
