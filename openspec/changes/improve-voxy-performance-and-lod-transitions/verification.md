@@ -68,6 +68,10 @@ DLSS-RR 原路回程时，宏面持续驻留。任务 39831 在第 1717 帧发�
 
 256 档锁包诊断按 `02c929e`、`4332496` 的顺序各飞行 96 秒，两趟均完整提交、无窗口恢复。以 `4332496` 为对照，P95 由 11.0332 降至 10.4235 ms（−5.53%），P99 由 12.2939 降至 11.8159 ms（−3.89%），12 个等长航段中分别有 11、10 段降低。两包均无超过 50 ms 的帧，峰值显存为 2521 → 2517 MiB。五个固定地标在两趟出发与返回均实际驻留，层级依次为 L3、L3、L4、L4、L4。核心频率中位为 2115 → 2220 MHz，整卡功耗中位为 78.84 → 83.52 W，GPU 温度中位约 86.3 °C。单次差值落在前一阶段两次同包对照的 P95 波动内，因此用 `02c929e` 开始同包验收，性能按 `d97a729` 的正式配对结果判定。[实际封包标识、逐趟数据及驻留](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/ordinary-02c929e-reverse-evidence.json)
 
+### 02c929e 存档、维度与立面复测
+
+C1–C3 通过。基线已经正常的双塔采集、拆除、跨 JVM 恢复、关闭采集和移除可选模组后的近景光追在本包仍正常。本轮修复的换维度残影未复现，进入末地的首张世界原帧及随后 74 张均没有旧红塔残留，回主世界后红塔恢复。视距 3 和 8 同机位的实际立面来源分别为 Voxy 细分段和原版，两次都能辨认窗框、窗格和白色阳台，旧亮绿横条未出现。该固定立面用例通过，动态过渡由 B 验收。另有 74 个 `activeLights()` 实机样本均与驻留几何一致，没有残留或缺失发光面。[截图、原帧、存档、进程日志与复现设置](evidence/compat-final/result.md)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)

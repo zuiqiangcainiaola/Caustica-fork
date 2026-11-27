@@ -18,10 +18,10 @@
 
 ## C｜存档与兼容性（codex/voxy-compat-game）
 
-- [ ] C1 从空记录建双塔、同机位观察、拆塔观察、正常退出并用新 JVM 恢复。
-- [ ] C2 关闭采集后复测已有和未记录区域，往返维度核实几何归属。
-- [ ] C3 移除 Voxy 与 Sodium，冷启动独立实例检查近景光追与水。
-- [ ] C4 负责原版近景至 Voxy 接管时的实心地形材质和细节。对照同一块建筑或岸坡在原版近景、Voxy 细分段中的几何、表面颜色及纹理；将修复交给 B 用原场景复测。
+- [x] C1 从空记录建双塔、同机位观察、拆塔观察、正常退出并用新 JVM 恢复。[02c929e 实机证据](evidence/compat-final/result.md#c1-双塔采集拆除与新-jvm-恢复)
+- [x] C2 关闭采集后复测已有和未记录区域，往返维度核实几何归属。[02c929e 实机证据](evidence/compat-final/result.md#c2-禁止采集与往返维度)
+- [x] C3 移除 Voxy 与 Sodium，冷启动独立实例检查近景光追与水。[02c929e 实机证据](evidence/compat-final/result.md#c3-移除可选模组后的近景-rt-与水)
+- [x] C4 在指定立面同机位核对原版近景与 Voxy 细分段的实心几何、颜色及纹理。B2、B5 继续负责原路线动态接管。[02c929e 实机证据](evidence/compat-final/result.md#c4-近景与细分段的立面材质)
 
 ## D｜遮挡、水岸与光追（codex/voxy-rt-1c73570）
 
