@@ -242,14 +242,15 @@ public final class RtTerrain {
         return INSTANCE.ready && ((INSTANCE.resident.containsKey(key) && INSTANCE.published.contains(key)) || INSTANCE.empty.contains(key));
     }
 
-    /**
-     * The static section instances to put in this frame's TLAS (BLAS address + sectionOrigin−rebase
-     * transform). {@code instanceCustomIndex} is the list position, which {@link RtAccel#prepareTlas}
-     * assigns and which the hit shaders use to index the section table. The list is stable between
-     * residency rebuilds, so the per-frame TLAS rebuild just re-references the same BLAS each frame.
-     */
-    public List<RtAccel.Instance> staticInstances() {
-        return table.instances;
+    /** The static instances submitted to this frame's TLAS. Custom indices keep their section-table slots. */
+    public List<RtAccel.Instance> staticInstances(float rebasedEyeX, float rebasedEyeZ) {
+        if (voxy == null) return table.instances;
+        // Match floor(WorldPush.camOffset.xz) in the any-hit shader.
+        int eyeX = blockX + (int)Math.floor(rebasedEyeX);
+        int eyeZ = blockZ + (int)Math.floor(rebasedEyeZ);
+        List<RtAccel.Instance> visible = table.traceableInstances(eyeX, eyeZ);
+        RtFrameStats.FRAME.count("voxyFineInstancesOmitted", table.instances.size() - visible.size());
+        return visible;
     }
 
     /** Section table device address: {@code {u64 primAddr, u64 uvAddr, u32 triBase[4]}} per section, indexed by gl_InstanceCustomIndexEXT. */
@@ -1939,6 +1940,16 @@ public final class RtTerrain {
                 continue;
             }
             boolean mixed = g.recordedModel && g.triBase[0] == VoxyFineHandoff.RECORDED;
+            int sx = g.sx >> 4, sy = g.sy >> 4, sz = g.sz >> 4;
+            if (g.recordedModel && !mixed && usesVoxy(sx, sz) && needsMixedLayout(sx, sy, sz, false)) {
+                // A usable macro was published, or the eye crossed the apron, while the plain
+                // model was in flight. Keep the published owner until the mixed model is ready.
+                ctx.gpuExecutor().retireUnpublished(g::destroy);
+                if (!inFlight.containsKey(ps.key()) && !queuedReextract.contains(ps.key())) {
+                    handleDirtySection(ps.key(), NO_DIRTY_GROUP);
+                }
+                continue;
+            }
             if (ps.key() >= 0) recordedEmpty.remove(ps.key());
             if (g.recordedModel) handoffChanged = true;
             coverFine(ps.key(), true, mixed);
@@ -1982,8 +1993,7 @@ public final class RtTerrain {
             published.add(ps.key());
             // Movement during a build can carry a recorded section past either edge of the apron.
             // Settle it back into the current layout even if the camera has already stopped.
-            int sx = g.sx >> 4, sz = g.sz >> 4;
-            if (g.recordedModel && usesVoxy(sx, sz) && mixed != needsMixedLayout(sx, g.sy >> 4, sz, mixed)
+            if (g.recordedModel && usesVoxy(sx, sz) && mixed != needsMixedLayout(sx, sy, sz, mixed)
                     && !inFlight.containsKey(ps.key()) && !queuedReextract.contains(ps.key())) {
                 handleDirtySection(ps.key(), NO_DIRTY_GROUP);
             }
