@@ -62,6 +62,10 @@ DLSS-RR 原路回程时，宏面持续驻留。任务 39831 在第 1717 帧发�
 
 11 月 27 日晚单变量对照的三趟飞行均完整呈现。局部光源读取变体的间接 GPU 中位数为 4.486 ms，共同控制为 4.466 ms，P95 由 10.609 升至 10.662 ms。天空查表的间接中位数为 4.399 ms，P95 为 10.504 ms，P99 由 12.448 降至 11.727 ms。天空变体的核心时钟中位数比控制高 30 MHz，两处天空原图的 8 位最大通道差 P99 均为 1。两个变体保留为诊断包。[逐段 GPU 时间、时钟、帧间隔和同机位核色](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/nov27-stages-alias-sky-vs-control.json)
 
+第二批的同一 `1c21512` 控制包两趟 P95 分别为 10.6094 和 11.5885 ms。与频率中位同为 2085 MHz 的后一次控制相比，水体 SER 变体的间接 GPU 中位数由 4.5549 降至 4.2317 ms，12 个路段均下降，整帧 P95 为 10.3948 ms，无超过 50 ms 的帧。展平续段循环的间接中位数为 4.1710 ms，12 个路段均快于两次控制，核心频率比控制高 90–120 MHz，出现一次 156.602 ms 长帧。水体 inline query 和另一宏面着色变体留作诊断。一个目录元数据查询可能与续段变体的静止预热重叠，96 秒飞行窗口未重叠。[五趟逐次结果、频率、原图和诊断设置](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/nov27-stage-second-results.md)
+
+候选 `02c929e` 合入水体 SER 分组和续段循环调整，两种 raygen 均保留原有随机数和射线顺序。标准 Gradle 构建、106 项 JUnit、382 个 ZIP 条目 CRC 和 3 项 OpenSpec 严格校验通过。21,489,711 字节的安装包与 Gradle 输出逐字节相同，相对 `4332496` 仅两个世界 raygen SPIR-V 条目不同。[安装包](D:/biancheng/game/Caustica-test-outputs/integration/caustica-02c929e.jar) · [构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-02c929e.log)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
