@@ -76,6 +76,7 @@ class VoxyMacroShapeTest {
             }
 
             public VoxyFaceMaterials.Pane roofPane(long voxel) { return voxel == glass ? pane : null; }
+            public boolean isAir(long voxel) { return voxel == 0; }
             public boolean dry(long voxel) { return true; }
             public boolean thinRoofCap(long voxel) { return voxel == cap; }
         };

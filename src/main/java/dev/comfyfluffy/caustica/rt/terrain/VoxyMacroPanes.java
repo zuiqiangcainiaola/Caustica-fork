@@ -2,7 +2,6 @@ package dev.comfyfluffy.caustica.rt.terrain;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import me.cortex.voxy.common.world.other.Mapper;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,6 +23,7 @@ final class VoxyMacroPanes {
 
     interface Records extends VoxyMacroFaces.Voxels, VoxyMacroFaces.Materials {
         VoxyFaceMaterials.Pane roofPane(long voxel);
+        boolean isAir(long voxel);
         boolean dry(long voxel);
         boolean thinRoofCap(long voxel);
     }
@@ -86,7 +86,7 @@ final class VoxyMacroPanes {
         for (int sign = -1; sign <= 1; sign += 2) {
             int nx = x + (axis == 0 ? sign : 0), nz = z + (axis == 2 ? sign : 0);
             long adjacent = voxel(nx, y, nz);
-            if (adjacent == VoxyRecords.ABSENT || !Mapper.isAir(adjacent) || occupancy.solid(nx, y, nz))
+            if (adjacent == VoxyRecords.ABSENT || !records.isAir(adjacent) || occupancy.solid(nx, y, nz))
                 return false;
             long face = faces.sampleAt(axis, sign, d, 1, u, v, occupancy.color(x, y, z));
             if ((face >>> 32) != pane.projected(axis, sign) + 1L) return false;
@@ -112,7 +112,7 @@ final class VoxyMacroPanes {
             int gap = y + dy + (records.dry(above) && records.thinRoofCap(above) ? 1 : 0);
             long first = voxel(x, gap, z), second = voxel(x, gap + 1, z);
             return first != VoxyRecords.ABSENT && second != VoxyRecords.ABSENT
-                    && Mapper.isAir(first) && Mapper.isAir(second);
+                    && records.isAir(first) && records.isAir(second);
         }
         return false;
     }

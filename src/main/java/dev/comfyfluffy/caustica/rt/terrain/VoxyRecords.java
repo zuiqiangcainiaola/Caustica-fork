@@ -77,6 +77,10 @@ final class VoxyRecords implements RtRainView, VoxyMacroPanes.Records, AutoClose
                 : materials.pane(mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)));
     }
 
+    @Override public boolean isAir(long voxel) {
+        return Mapper.isAir(voxel);
+    }
+
     @Override public boolean dry(long voxel) {
         return voxel != ABSENT && (Mapper.isAir(voxel)
                 || mapper.getBlockStateFromBlockId(Mapper.getBlockId(voxel)).getFluidState().isEmpty());
