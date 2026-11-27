@@ -52,6 +52,8 @@ DLSS-RR 原路回程时，宏面持续驻留。任务 39831 在第 1717 帧发�
 
 在同机同路线的分段计时包中，`d97a729` 到 `1c21512` 的飞行期间间接光照 GPU 中位数由 4.200 升至 4.679 ms，主射线由 1.332 降至 1.204 ms。另启动两个独立客户端，仅在选定帧的稀疏像素上统计实际进入的着色分支。两版共 242 条记录通过计数守恒检查。候选整趟的局部光源网格命中比例由 11.69% 升至 43.31%，每像素局部候选数从 0.330 升至 1.254，12 个时段全部增加。间接阴影射线由每像素 2.435 升至 2.573，其中水下定向散射采样由 1.877 升至 1.987。后续单变量对照使用同一材质和路程，测量局部光源读取和水中投影的实际耗时。[GPU 分段对照](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/six-diagnostics.md) · [逐时段采样与守恒检查](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/indirect-work-results.md)
 
+11 月 27 日晚单变量对照的三趟飞行均完整呈现。局部光源读取变体的间接 GPU 中位数为 4.486 ms，共同控制为 4.466 ms，P95 由 10.609 升至 10.662 ms。天空查表的间接中位数为 4.399 ms，P95 为 10.504 ms，P99 由 12.448 降至 11.727 ms。天空变体的核心时钟中位数比控制高 30 MHz，两处天空原图的 8 位最大通道差 P99 均为 1。两个变体保留为诊断包。[逐段 GPU 时间、时钟、帧间隔和同机位核色](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/nov27-stages-alias-sky-vs-control.json)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
