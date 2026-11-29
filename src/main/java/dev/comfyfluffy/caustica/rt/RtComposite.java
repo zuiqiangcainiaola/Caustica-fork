@@ -102,8 +102,8 @@ public final class RtComposite {
     // WorldPushConstantsData is generated from the same Slang module and owns this second ABI as well.
     private static final int GUIDE_COUNT = 6; // RR guide buffers bound at world-pipeline bindings 3..8
     private static final long PATH_RECORD_BYTES = 48L;
-    private static final boolean NATIVE_TEMPORAL_DIAGNOSTIC =
-            Boolean.getBoolean("caustica.rt.nativeTemporalDiagnostic");
+    private static final boolean NATIVE_TEMPORAL_ENABLED =
+            Boolean.parseBoolean(System.getProperty("caustica.rt.nativeTemporalDiagnostic", "true"));
     private static final float NATIVE_HISTORY_MAX_STEP_SQUARED = 16f;
     private static final float NATIVE_HISTORY_MIN_VIEW_DOT = 0.70710677f; // cos(45 degrees)
     private static int debugView() {
@@ -437,7 +437,7 @@ public final class RtComposite {
         camY = cameraY;
         camZ = cameraZ;
         frameCaptured = true;
-        if (NATIVE_TEMPORAL_DIAGNOSTIC) nativeCameraCaptured = true;
+        if (NATIVE_TEMPORAL_ENABLED) nativeCameraCaptured = true;
     }
 
     /**
@@ -464,7 +464,7 @@ public final class RtComposite {
         }
         RtFrameStats.FRAME.beginIfInactive();
         hdrWrittenThisFrame = false;
-        if (NATIVE_TEMPORAL_DIAGNOSTIC) {
+        if (NATIVE_TEMPORAL_ENABLED) {
             nativeHistoryPrevious = nativeHistoryWritten;
             nativeHistoryWritten = false;
             nativeCameraCaptured = false;
@@ -919,7 +919,7 @@ public final class RtComposite {
         RtDebugLabels.name(ctx, VK10.VK_OBJECT_TYPE_COMMAND_BUFFER, cmd.address(), "composite command buffer");
         int debugView = debugView();
         boolean rrConfigured = RtDlssRr.enabled();
-        boolean nativeTemporal = NATIVE_TEMPORAL_DIAGNOSTIC && nativeCameraCaptured
+        boolean nativeTemporal = NATIVE_TEMPORAL_ENABLED && nativeCameraCaptured
                 && !rrConfigured && debugView == 0
                 && !CausticaConfig.Rt.Composite.DEPTH_OF_FIELD.value()
                 && renderW == displayW && renderH == displayH;
