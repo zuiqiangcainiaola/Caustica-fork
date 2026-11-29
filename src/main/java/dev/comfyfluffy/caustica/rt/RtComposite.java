@@ -19,7 +19,9 @@ import dev.comfyfluffy.caustica.rt.gen.WorldPushData.Float2;
 import dev.comfyfluffy.caustica.rt.gen.WorldPushData.Float3;
 import dev.comfyfluffy.caustica.rt.gen.WorldPushData.Float4;
 import dev.comfyfluffy.caustica.rt.gen.WorldPushData.Int4;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -30,10 +32,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.MoonPhase;
 import net.minecraft.world.level.material.FluidState;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.KHRSynchronization2;
@@ -98,6 +102,10 @@ public final class RtComposite {
     // WorldPushConstantsData is generated from the same Slang module and owns this second ABI as well.
     private static final int GUIDE_COUNT = 6; // RR guide buffers bound at world-pipeline bindings 3..8
     private static final long PATH_RECORD_BYTES = 48L;
+    private static final boolean NATIVE_TEMPORAL_DIAGNOSTIC =
+            Boolean.getBoolean("caustica.rt.nativeTemporalDiagnostic");
+    private static final float NATIVE_HISTORY_MAX_STEP_SQUARED = 16f;
+    private static final float NATIVE_HISTORY_MIN_VIEW_DOT = 0.70710677f; // cos(45 degrees)
     private static int debugView() {
         return CausticaConfig.Rt.Composite.DEBUG_VIEW.value();
     }
@@ -231,6 +239,14 @@ public final class RtComposite {
     // False until a frame has actually written history (reset whenever the images are recreated or the
     // world is rebuilt): the first dispatch after that must not blend against uninitialised contents.
     private boolean dofHistoryValid;
+    // The display images are shared, but native history can only follow a successful native frame.
+    private boolean nativeHistoryWritten;
+    private boolean nativeHistoryPrevious;
+    private boolean nativeCameraCaptured;
+    private ClientLevel nativeHistoryLevel;
+    private CameraType nativeHistoryView;
+    private Entity nativeHistoryCamera;
+    private final Vector3f nativeHistoryDirection = new Vector3f();
     // The reprojection matrices are not cached: display.comp takes this frame's inverted
     // view-projection and the previous frame's view-projection as separate inputs, and both already
     // exist here (frameInvViewProj, mvPushMatrix). They must not be pre-multiplied — the shader has to
@@ -421,6 +437,7 @@ public final class RtComposite {
         camY = cameraY;
         camZ = cameraZ;
         frameCaptured = true;
+        if (NATIVE_TEMPORAL_DIAGNOSTIC) nativeCameraCaptured = true;
     }
 
     /**
@@ -447,6 +464,12 @@ public final class RtComposite {
         }
         RtFrameStats.FRAME.beginIfInactive();
         hdrWrittenThisFrame = false;
+        if (NATIVE_TEMPORAL_DIAGNOSTIC) {
+            nativeHistoryPrevious = nativeHistoryWritten;
+            nativeHistoryWritten = false;
+            nativeCameraCaptured = false;
+            if (!nativeHistoryPrevious) invalidateNativeHistory();
+        }
     }
 
     /** This frame's completion token, valid until {@link #finishGraphicsUse()} signals it. */
@@ -680,6 +703,7 @@ public final class RtComposite {
      * atlas is ready (gated in {@link #composite}). The new material epoch clears terrain before trace.
      */
     public void onResourceReloadStart() {
+        invalidateNativeHistory();
         reloadRebindRequested = true;
         materialBindingsReady = false;
         setCelestialUvAtlas(0L);
@@ -828,6 +852,7 @@ public final class RtComposite {
         mvHasPrev = false; // recreated images -> first MV frame is zero
         waterWaveTimeValid = false;
         dofHistoryValid = false; // fresh buffers hold nothing worth blending against
+        invalidateNativeHistory();
         if (worldPipeline != null) {
             worldPipeline.setStorageImage(output.view);
             bindGuideImages();
@@ -862,6 +887,25 @@ public final class RtComposite {
         mvHasPrev = true;
     }
 
+    private void invalidateNativeHistory() {
+        nativeHistoryWritten = false;
+        nativeHistoryPrevious = false;
+        nativeHistoryLevel = null;
+        nativeHistoryView = null;
+        nativeHistoryCamera = null;
+    }
+
+    private boolean canReuseNativeHistory(Minecraft client) {
+        return nativeHistoryPrevious
+                && nativeHistoryLevel == client.level
+                && nativeHistoryView == client.options.getCameraType()
+                && nativeHistoryCamera == client.getCameraEntity()
+                && mvCamDeltaX * mvCamDeltaX + mvCamDeltaY * mvCamDeltaY + mvCamDeltaZ * mvCamDeltaZ
+                        <= NATIVE_HISTORY_MAX_STEP_SQUARED
+                && nativeHistoryDirection.dot(frameViewRotation.m02(), frameViewRotation.m12(), frameViewRotation.m22())
+                        >= NATIVE_HISTORY_MIN_VIEW_DOT;
+    }
+
     private void recordFrame(RtContext ctx, RtPipeline active, GpuTexture nativeColor) {
         long dstImage = vkImage(nativeColor);
         var encoder = (VulkanCommandEncoder) ((CommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).caustica$getBackend();
@@ -874,11 +918,17 @@ public final class RtComposite {
         VkCommandBuffer cmd = encoder.allocateAndBeginTransientCommandBuffer();
         RtDebugLabels.name(ctx, VK10.VK_OBJECT_TYPE_COMMAND_BUFFER, cmd.address(), "composite command buffer");
         int debugView = debugView();
+        boolean rrConfigured = RtDlssRr.enabled();
+        boolean nativeTemporal = NATIVE_TEMPORAL_DIAGNOSTIC && nativeCameraCaptured
+                && !rrConfigured && debugView == 0
+                && !CausticaConfig.Rt.Composite.DEPTH_OF_FIELD.value()
+                && renderW == displayW && renderH == displayH;
+        Minecraft client = Minecraft.getInstance();
         RtTerrain terrain = RtTerrain.currentOrNull();
         try (MemoryStack stack = MemoryStack.stackPush(); RtDebugLabels.Scope frameLabel = RtDebugLabels.scope(ctx, cmd, "composite frame")) {
             // RR drives the upscale: trace + jitter at render res, DLSS-RR denoises+upscales to display.
             // Jitter is suppressed for the no-RR reference and for the debug guide views (raw inspection).
-            boolean rrPath = RtDlssRr.enabled() && debugView == 0;
+            boolean rrPath = rrConfigured && debugView == 0;
             float jitterX = 0f;
             float jitterY = 0f;
             if (rrPath) {
@@ -902,7 +952,7 @@ public final class RtComposite {
             // gate a Lambertian fallback BRDF that nothing ever turned off; the GGX path is unconditional
             // now, so that bit is unused rather than reassigned, to avoid a stale reader elsewhere.
             int flags = 0;
-            var level = Minecraft.getInstance().level;
+            var level = client.level;
             if (level != null) {
                 cameraBlockPos.set(Mth.floor(camX), Mth.floor(camY), Mth.floor(camZ));
                 // Height-aware, mirroring vanilla's own Camera.getFluidInCamera(): a plain block-granular
@@ -1146,6 +1196,9 @@ public final class RtComposite {
                 // reprojection is an identity and the depth test rejects its own history.
                 float motionScaleX = renderW > 0 ? (float) displayW / (float) renderW : 1f;
                 float motionScaleY = renderH > 0 ? (float) displayH / (float) renderH : 1f;
+                // The shared history may have been filled by the diagnostic before DoF was toggled on.
+                boolean temporalEnabled = (dofEnabled && dofHistoryValid && !nativeHistoryPrevious)
+                        || (nativeTemporal && canReuseNativeHistory(client));
                 displayPipeline.dispatch(cmd, displayW, displayH, CausticaConfig.Rt.Hdr.enabled(),
                         CausticaConfig.Rt.Hdr.paperWhiteNits(), CausticaConfig.Rt.Hdr.headroom(),
                         dofEnabled,
@@ -1153,7 +1206,8 @@ public final class RtComposite {
                         CausticaConfig.Rt.Composite.DEPTH_OF_FIELD_QUALITY.value(),
                         CausticaConfig.Rt.Composite.DEPTH_OF_FIELD_MODE.value(), focusDepth, farDepth,
                         CausticaConfig.Rt.Composite.DEPTH_OF_FIELD_FOREGROUND_QUALITY.value(),
-                        dofEnabled && dofHistoryValid, (int) frameCounter,
+                        temporalEnabled,
+                        (int) frameCounter,
                         motionScaleX, motionScaleY);
                 dofHistoryImage = historyWrite;
                 dofHistoryOutImage = historyRead;
@@ -1176,6 +1230,13 @@ public final class RtComposite {
         // Do not attach a merely reserved token: failed recording may never signal it. Once execute succeeds,
         // every owner in this frame's manifest is protected through the final overlay consumer.
         RtEntities.INSTANCE.markGraphicsUse(frameEntities, graphicsUse);
+        if (nativeTemporal) {
+            nativeHistoryWritten = true;
+            nativeHistoryLevel = client.level;
+            nativeHistoryView = client.options.getCameraType();
+            nativeHistoryCamera = client.getCameraEntity();
+            nativeHistoryDirection.set(frameViewRotation.m02(), frameViewRotation.m12(), frameViewRotation.m22());
+        }
     }
 
     /**
@@ -1416,6 +1477,7 @@ public final class RtComposite {
     }
 
     public void destroy() {
+        invalidateNativeHistory();
         // Teardown runs after the device is idle (CLIENT_STOPPING waits), so the TLAS ring's slots are no
         // longer in flight and can be freed immediately.
         tlasRing.destroy();
