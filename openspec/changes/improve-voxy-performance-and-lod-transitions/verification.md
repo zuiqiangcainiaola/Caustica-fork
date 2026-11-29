@@ -106,6 +106,12 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 独立诊断 `a3017eb` 尝试合并同瓦片的同平面不透明宏面，恢复原有块材质、染色和旧三角形的纹理取样。冻结回放中高楼东片三角数从 20,062 减至 16,818，红桥从 5,368 减至 4,246，水面和薄窗的原有相对顺序、顶点索引及材质保留。定向 Java 34 项测试、SPIR-V 校验及 540 个边界回放通过。此诊断的查表开销和整机收益由 128 区块同包开关配对测量。[冻结页回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/java-on-replay.log) · [边界回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/boundary.json)
 
+11 月 29 日 128 档同包配对，两趟完整飞行 96 秒，均保持四处 Voxy 地标且无超过 50 ms 的帧。开启宏面合并后 P95 为 10.493 → 10.954 ms（+4.39%），P99 为 11.733 → 12.877 ms（+9.75%），整卡显存峰值为 2,022 → 2,278 MiB，核心频率中位数为 2205 → 2100 MHz。该单对未显示加速，核心频率和队列工作量同时变化。`a3017eb` 保留为独立诊断。[两趟呈现间隔、时钟、工作量与原始实例](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/opaque-merge-a3017eb-128-comparison.json)
+
+### 统一候选 d577541
+
+`d57754120175bd769df036a10e9f1ae11d016855` 默认启用原生无景深时的时域混合，并补齐帧统计的四个指标。标准 Gradle 构建、106 项 JUnit、382 项 CRC 与 3 项 OpenSpec 严格校验通过。JAR 21,490,751 字节，与 Gradle 输出逐字节一致。相对 `02c929e` 只有 `RtComposite` 和 `RtFrameStats` 两组类的 7 个条目不同，SPIR-V 逐条相同。三档性能、全层级画面、光追和既有功能的最终结论使用此包，旧包实拍保留为阶段证据。[候选 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-d577541.log)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)

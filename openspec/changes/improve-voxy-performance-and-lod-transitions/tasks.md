@@ -2,7 +2,7 @@
 
 代码对照为 `d97a729`。A、B、C 的共同规范提交为 `b6302e4`，D 从集成暂停点 `f2a4871` 接手光追回归，E 从追加规范提交 `c553065` 接手远景表面材质。正式 OSHACRA 配对各自解压 `build/voxy-integration/OSHACRA-performance-a1.zip`；双塔从空记录的新世界开始。
 
-当前实机候选 `02c929e`，安装包位于 `D:/biancheng/game/Caustica-test-outputs/integration/caustica-02c929e.jar`。A–E 当前工作树在 `D:/biancheng/game/Caustica-test-outputs/worktrees`。A 计帧时其他组暂停客户端、编码和构建。
+当前实机候选 `d577541`，安装包位于 `D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar`。A–E 当前工作树在 `D:/biancheng/game/Caustica-test-outputs/worktrees`。A 计帧时其他组暂停客户端、编码和构建。
 
 ## A｜大视距性能与加载（codex/voxy-performance-game）
 
@@ -19,10 +19,10 @@
 
 ## C｜存档与兼容性（codex/voxy-compat-game）
 
-- [x] C1 从空记录建双塔、同机位观察、拆塔观察、正常退出并用新 JVM 恢复。[02c929e 实机证据](evidence/compat-final/result.md#c1-双塔采集拆除与新-jvm-恢复)
-- [x] C2 关闭采集后复测已有和未记录区域，往返维度核实几何归属。[02c929e 实机证据](evidence/compat-final/result.md#c2-禁止采集与往返维度)
-- [x] C3 移除 Voxy 与 Sodium，冷启动独立实例检查近景光追与水。[02c929e 实机证据](evidence/compat-final/result.md#c3-移除可选模组后的近景-rt-与水)
-- [x] C4 在指定立面同机位核对原版近景与 Voxy 细分段的实心几何、颜色及纹理。B2、B5 继续负责原路线动态接管。[02c929e 实机证据](evidence/compat-final/result.md#c4-近景与细分段的立面材质)
+- [ ] C1 从空记录建双塔、同机位观察、拆塔观察、正常退出并用新 JVM 恢复。`02c929e` 已通过，当前包待复测。[02c929e 实机证据](evidence/compat-final/result.md#c1-双塔采集拆除与新-jvm-恢复)
+- [ ] C2 关闭采集后复测已有和未记录区域，往返维度核实几何归属。`02c929e` 已通过，当前包待复测。[02c929e 实机证据](evidence/compat-final/result.md#c2-禁止采集与往返维度)
+- [ ] C3 移除 Voxy 与 Sodium，冷启动独立实例检查近景光追与水。`02c929e` 已通过，当前包待复测。[02c929e 实机证据](evidence/compat-final/result.md#c3-移除可选模组后的近景-rt-与水)
+- [ ] C4 在指定立面同机位核对原版近景与 Voxy 细分段的实心几何、颜色及纹理。`02c929e` 固定场景已通过，当前包待复测。B2、B5 负责原路线动态接管。[02c929e 实机证据](evidence/compat-final/result.md#c4-近景与细分段的立面材质)
 
 ## D｜遮挡、水岸与光追（codex/voxy-rt-1c73570）
 
