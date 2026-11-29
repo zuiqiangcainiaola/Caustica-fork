@@ -82,6 +82,12 @@ C1–C3 通过。基线已经正常的双塔采集、拆除、跨 JVM 恢复、�
 
 首对中，128 和 256 区块的 P95 以及三档 P99 均越过各自阈值。全场景结论仍需每档另外两对及首显、热缓存和长跑证据。
 
+### 11 月 29 日追加的持续噪点与闪烁
+
+用户反馈画面有大量噪点并持续闪烁。已安排在原生和 DLSS-RR 下分别保留同机位的停稳连续帧，核对近处固定表面、远景、水面、场景亮度和地形实际发布。D 原生实例配置为 1 SPP、DLSS-RR 关闭、景深关闭和手动曝光。当前产品的原生路径把光追结果以 1:1 复制到显示阶段，显示着色器的时域混合由景深开关启用；实际抖动范围及与基线的差异仍以实拍为准。RR 对照同时查看输入抖动、运动向量与历史重置。[NVIDIA Ray Reconstruction 集成核对项](https://developer.nvidia.com/blog/how-to-integrate-nvidia-dlss-4-into-your-game-with-nvidia-streamline/)
+
+近墙设置机位已经在基线和 `02c929e` 原生 1080p 重现。眼位 `(-27760.5,116.62,36435.5)`，偏航 −90°、俯角 9°，晴天，日志记录 `sunAngle=0.0`。两版分别保存 30 和 31 张固定相机连续原帧。取基线 45–51 帧、候选 49–55 帧，先对每个像素的 8 位 RGB 求均值，再计算相邻帧绝对差。天空 `[760,110,1080,225)` 的平均差均为 0，楼面 `[105,115,282,340)` 为 29.23 → 24.68，树冠 `[400,480,635,655)` 为 20.76 → 23.81，斜屋顶 `[555,805,710,880)` 为 43.75 → 20.46。两包都出现可见的逐帧亮点变化。C 负责验证原生路径复用既有时域处理的诊断候选，待移动和历史重置复测。[基线单帧](D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/screenshots/wall-setup-base1.png) · [候选单帧](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/02c929e-full/light-native/screenshots/wall-setup-final2.png)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
