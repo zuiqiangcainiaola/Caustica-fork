@@ -94,6 +94,10 @@ C1–C3 通过。基线已经正常的双塔采集、拆除、跨 JVM 恢复、�
 
 独立诊断 `c8acd08` 复用现有显示时域混合，在原生 1920×1080、关闭 RR 与景深时启用。诊断 JAR 与 `02c929e` 的 382 个条目逐项对照，只有 `RtComposite.class` 内容变化。用同一诊断 JAR 的 JVM 开关做关／开的实机对照，原始渲染采样数与画质设置相同。[安装包差异及开关](D:/biancheng/game/Caustica-test-outputs/native-temporal-c8acd08/package.json)
 
+F1126 原生 1 SPP 使用原版视距 8、Voxy 128、手动 EV 0。实际眼位 `(-27680.5,123.62,36517.4600)`、偏航 −172.91687°、俯仰 −8.10706°。两个实例各保持静止约 6.58 秒，窗区 14 个观测点的驻留一致。开启时域混合后，16 张稳态原帧的相邻亮度差整图 6.438 → 1.501，窗框区 19.029 → 4.387，树冠 21.085 → 5.164，天空均为 0。固定水面 1.681 → 0.426，桥倒影 3.692 → 0.845。窗框仍可辨，窗区均值提高约 4.9/255，刚停止转向的楼立面略软，约半秒后收敛，抽查未见持续的第二套窗框。回程停稳后，两组都出现 14 个窗点同帧从 L1 到 L2 的发布。该处的实际画面、发布范围与成因另由 B 追查。[关闭原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/off-retry/screenshots/mosaic-near-temporal-cycle-000609.png) · [开启原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/on/screenshots/mosaic-near-temporal-cycle-000599.png) · [原始记录和复现](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/result.md)
+
+首次关闭组因已启用可选帧统计时调用的 `terrain.lightGridPublish` 未注册而中断。两组共同关闭该统计选项后完成采集，独立逐帧探针完整。`3d87e75` 补齐四个实际调用的指标名，字面量调用与注册表已核对，启用统计的实机复测随下个集成包进行。[原始崩溃日志](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/off/crash-reports/crash-2026-11-29_23.28.57-client.txt)
+
 ### 128 区块宏面诊断
 
 独立诊断 `a3017eb` 尝试合并同瓦片的同平面不透明宏面，恢复原有块材质、染色和旧三角形的纹理取样。冻结回放中高楼东片三角数从 20,062 减至 16,818，红桥从 5,368 减至 4,246，水面和薄窗的原有相对顺序、顶点索引及材质保留。定向 Java 34 项测试、SPIR-V 校验及 540 个边界回放通过。此诊断的查表开销和整机收益由 128 区块同包开关配对测量。[冻结页回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/java-on-replay.log) · [边界回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/boundary.json)
