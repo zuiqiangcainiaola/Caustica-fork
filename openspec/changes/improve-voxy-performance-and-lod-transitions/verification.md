@@ -112,6 +112,8 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 `d57754120175bd769df036a10e9f1ae11d016855` 默认启用原生无景深时的时域混合，并补齐帧统计的四个指标。标准 Gradle 构建、106 项 JUnit、382 项 CRC 与 3 项 OpenSpec 严格校验通过。JAR 21,490,751 字节，与 Gradle 输出逐字节一致。相对 `02c929e` 只有 `RtComposite` 和 `RtFrameStats` 两组类的 7 个条目不同，SPIR-V 逐条相同。三档性能、全层级画面、光追和既有功能的最终结论使用此包，旧包实拍保留为阶段证据。[候选 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-d577541.log)
 
+正式候选以无诊断 JVM 参数的 1080p 原生 1 SPP 复拍 F1126。窗区相邻帧亮度差为 4.375/255，与开启诊断的 4.387/255 一致，较诊断关闭降低约 77%。屋顶玻璃在宏面与细网格下透射，旁边立柱和窗台保持遮挡。高楼短程双向接管的抽查帧中窗带连续，停稳后窗框清楚。远端停点的另一次相位更新有逐帧遥测和两端原图，发布瞬间缺一组原帧，列入后续全层级路线。[正式包固定和往返报告](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/bfirst-report.md) · [F1126 正式原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/screenshots/mosaic-near-fixed-windows-000603.png)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
