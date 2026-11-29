@@ -88,6 +88,16 @@ C1–C3 通过。基线已经正常的双塔采集、拆除、跨 JVM 恢复、�
 
 近墙设置机位已经在基线和 `02c929e` 原生 1080p 重现。眼位 `(-27760.5,116.62,36435.5)`，偏航 −90°、俯角 9°，晴天，日志记录 `sunAngle=0.0`。两版分别保存 30 和 31 张固定相机连续原帧。取基线 45–51 帧、候选 49–55 帧，先对每个像素的 8 位 RGB 求均值，再计算相邻帧绝对差。天空 `[760,110,1080,225)` 的平均差均为 0，楼面 `[105,115,282,340)` 为 29.23 → 24.68，树冠 `[400,480,635,655)` 为 20.76 → 23.81，斜屋顶 `[555,805,710,880)` 为 43.75 → 20.46。两包都出现可见的逐帧亮点变化。C 负责验证原生路径复用既有时域处理的诊断候选，待移动和历史重置复测。[基线单帧](D:/biancheng/game/Caustica-fork/build/voxy-rt-d/d97a729/light-native/screenshots/wall-setup-base1.png) · [候选单帧](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/02c929e-full/light-native/screenshots/wall-setup-final2.png)
 
+同一 `02c929e` 的窄岸回程停点，眼位 `(-27416.5,93.62,36316.5)`、偏航 90°、俯角 19°，各模式在约 3 秒内保持相同镜头和 12 个观测点的发布状态。等时距原图的全幅亮度绝对变化均值在原生为 16.405、DLSS-RR 为 0.794，P95 分别为 101、3。原生上远景区域均值为 53.242。数据来自游戏主渲染目标，确认已复现的闪动出现在实际渲染画面内。[逐帧记录、区域与数值](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/02c929e-full/flicker-evidence.json)
+
+两种模式的近墙遮挡、连续海面、窄岸 L1 水 / L2 石端点，以及旧上限内外的离屏倒影和低太阳投影均保留。水面与影带在已核对的相邻过渡帧中连续。D 已保存五条运动路线的原帧和单调时戳，待编码成片。原生停稳闪动由 B6 跟踪。[原生画面和坐标](evidence/rt-regression/02c929e-d1-native.md) · [DLSS-RR 画面和坐标](evidence/rt-regression/02c929e-d2-rr.md)
+
+独立诊断 `c8acd08` 复用现有显示时域混合，在原生 1920×1080、关闭 RR 与景深时启用。诊断 JAR 与 `02c929e` 的 382 个条目逐项对照，只有 `RtComposite.class` 内容变化。用同一诊断 JAR 的 JVM 开关做关／开的实机对照，原始渲染采样数与画质设置相同。[安装包差异及开关](D:/biancheng/game/Caustica-test-outputs/native-temporal-c8acd08/package.json)
+
+### 128 区块宏面诊断
+
+独立诊断 `a3017eb` 尝试合并同瓦片的同平面不透明宏面，恢复原有块材质、染色和旧三角形的纹理取样。冻结回放中高楼东片三角数从 20,062 减至 16,818，红桥从 5,368 减至 4,246，水面和薄窗的原有相对顺序、顶点索引及材质保留。定向 Java 34 项测试、SPIR-V 校验及 540 个边界回放通过。此诊断的查表开销和整机收益由 128 区块同包开关配对测量。[冻结页回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/java-on-replay.log) · [边界回放](D:/biancheng/game/Caustica-test-outputs/opaque-merge-128-a3017eb/boundary.json)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
