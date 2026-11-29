@@ -96,7 +96,11 @@ C1–C3 通过。基线已经正常的双塔采集、拆除、跨 JVM 恢复、�
 
 F1126 原生 1 SPP 使用原版视距 8、Voxy 128、手动 EV 0。实际眼位 `(-27680.5,123.62,36517.4600)`、偏航 −172.91687°、俯仰 −8.10706°。两个实例各保持静止约 6.58 秒，窗区 14 个观测点的驻留一致。开启时域混合后，16 张稳态原帧的相邻亮度差整图 6.438 → 1.501，窗框区 19.029 → 4.387，树冠 21.085 → 5.164，天空均为 0。固定水面 1.681 → 0.426，桥倒影 3.692 → 0.845。窗框仍可辨，窗区均值提高约 4.9/255，刚停止转向的楼立面略软，约半秒后收敛，抽查未见持续的第二套窗框。回程停稳后，两组都出现 14 个窗点同帧从 L1 到 L2 的发布。该处的实际画面、发布范围与成因另由 B 追查。[关闭原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/off-retry/screenshots/mosaic-near-temporal-cycle-000609.png) · [开启原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/on/screenshots/mosaic-near-temporal-cycle-000599.png) · [原始记录和复现](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/result.md)
 
+回程的 14 个窗点都属于宏瓦片 `(-27712,128,36288)`。相机停稳后两趟分别约 792 ms 和 846 ms 发布新网格。名义层级 L1 → L2，实际网格仍为 2 格，主窗点混合权重从 135 升至 166/256。关闭时域混合的同机位相邻原图，亮窗框重合度 99.1%，差异集中于少数边缘和楼底。主要窗带、横框和屋顶栏杆连续。原始探针记录了已发布相位，任务排队与构建各自耗时无独立记录。[两趟发布前后原图与相位](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/return-publication.md)
+
 首次关闭组因已启用可选帧统计时调用的 `terrain.lightGridPublish` 未注册而中断。两组共同关闭该统计选项后完成采集，独立逐帧探针完整。`3d87e75` 补齐四个实际调用的指标名，字面量调用与注册表已核对，启用统计的实机复测随下个集成包进行。[原始崩溃日志](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/native-temporal-diagnostic/instances/off/crash-reports/crash-2026-11-29_23.28.57-client.txt)
+
+C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR 回原生。进入末地的首张实际世界帧无旧红塔，返程首张世界帧无末地残影。实际眼位变化的首帧与关闭诊断的新 JVM 对照一致。RR 日志确认实际 960×540 至 1920×1080，回原生首帧的塔区均值每通道差最多 0.75/255。原生默认启用的产品包仍需构建和同包复拍。[阶段用例、原图和逐帧数据](evidence/compat-native-temporal/result.md)
 
 ### 128 区块宏面诊断
 
