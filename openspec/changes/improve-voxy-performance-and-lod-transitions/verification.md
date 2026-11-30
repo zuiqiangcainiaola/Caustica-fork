@@ -108,13 +108,21 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 11 月 29 日 128 档同包配对，两趟完整飞行 96 秒，均保持四处 Voxy 地标且无超过 50 ms 的帧。开启宏面合并后 P95 为 10.493 → 10.954 ms（+4.39%），P99 为 11.733 → 12.877 ms（+9.75%），整卡显存峰值为 2,022 → 2,278 MiB，核心频率中位数为 2205 → 2100 MHz。该单对未显示加速，核心频率和队列工作量同时变化。`a3017eb` 保留为独立诊断。[两趟呈现间隔、时钟、工作量与原始实例](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/opaque-merge-a3017eb-128-comparison.json)
 
-### 统一候选 d577541
+### 阶段候选 d577541
 
-`d57754120175bd769df036a10e9f1ae11d016855` 默认启用原生无景深时的时域混合，并补齐帧统计的四个指标。标准 Gradle 构建、106 项 JUnit、382 项 CRC 与 3 项 OpenSpec 严格校验通过。JAR 21,490,751 字节，与 Gradle 输出逐字节一致。相对 `02c929e` 只有 `RtComposite` 和 `RtFrameStats` 两组类的 7 个条目不同，SPIR-V 逐条相同。三档性能、全层级画面、光追和既有功能的最终结论使用此包，旧包实拍保留为阶段证据。[候选 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-d577541.log)
+`d57754120175bd769df036a10e9f1ae11d016855` 默认启用原生无景深时的时域混合，并补齐帧统计的四个阶段。标准 Gradle 构建、106 项 JUnit、382 项 CRC 与 3 项 OpenSpec 严格校验通过。JAR 21,490,751 字节，与 Gradle 输出逐字节一致。相对 `02c929e` 只有 `RtComposite` 和 `RtFrameStats` 两组类的 7 个条目不同，SPIR-V 逐条相同。[阶段 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-d577541.log)
 
 正式候选以无诊断 JVM 参数的 1080p 原生 1 SPP 复拍 F1126。窗区相邻帧亮度差为 4.375/255，与开启诊断的 4.387/255 一致，较诊断关闭降低约 77%。屋顶玻璃在宏面与细网格下透射，旁边立柱和窗台保持遮挡。高楼短程双向接管的抽查帧中窗带连续，停稳后窗框清楚。远端停点的另一次相位更新有逐帧遥测和两端原图，发布瞬间缺一组原帧，列入后续全层级路线。[正式包固定和往返报告](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/bfirst-report.md) · [F1126 正式原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/screenshots/mosaic-near-fixed-windows-000603.png)
 
+`d577541` 的 C1–C4 阶段复测通过。从空记录建红、黄双塔，拆黄塔并重启后只看见红塔，且在原版区块载入前已由 L2 绘制。关闭采集后保留红塔、新区无新页。末地和回主世界的首张世界原帧均没有串入另一维度的地形。移除 Voxy 与 Sodium 后近景仍有光追和水，使用相同相机补拍了岸线。视距 3 和 8 的立面分别使用 Voxy 细网格和原版，窗框和白色阳台均保留，旧亮绿横条没有出现。[C1–C4 复现、原图与统计失败日志](evidence/compat-d577541/result.md)
+
 `d577541` 三档均完成首对正式飞行。以 `d97a729` 为基线，48 档 P95 为 11.3739 → 12.1754 ms，P99 为 12.2100 → 13.2210 ms。128 档 P95 为 10.1471 → 10.9064 ms，P99 为 10.7034 → 12.4746 ms。256 档 P95 为 10.5449 → 11.0388 ms，P99 为 11.0703 → 12.4271 ms。六趟均连续提交，超过 50 ms 的帧数均为零。三档的首对 P95 与 P99 均越过相应阈值，正式结论取每版三趟的中位数。48 档使用另一个独立冻结副本重新跑完，前次在预热退出的日志另存。[正式逐趟与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-d577541-progress.json) · [48 档重跑收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-d577541-48-retry-receipt.json)
+
+### 统一候选 342a531
+
+开启帧统计时，`d577541` 在省略已被宏面接替的细网格实例后，访问了未注册的 `voxyFineInstancesOmitted` 计数器，导致光追回退。`342a531e71a15f141065210f077f9841d0d345a5` 注册该计数器和同样已被调用的 `weatherColumnsCaptured`。实机晴天 602 帧、雨天 537 帧持续使用 Vulkan 光追。放置和拆除萤石的区间各有一次光源网格发布，细网格实例省略最高 1 个，雨列计数最高 441。[同机位晴雨图、原始 CSV 与进程日志](evidence/compat-stats-342a531/result.md)
+
+标准 Gradle 构建、106 项 JUnit、382 项 CRC 和 3 项 OpenSpec 严格校验通过。JAR 为 21,490,787 字节，与 Gradle 输出逐字节一致。相对 `d577541`，ZIP 条目内容只有 `RtFrameStats.class` 改变。后续最终验收锁定此包，阶段包的性能、截图和存档结果继续按各自版本记录。[当前可安装 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-342a531.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-342a531.log)
 
 ### 公开实现中的远景接管和面材质
 
