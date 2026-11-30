@@ -75,8 +75,8 @@ public final class RtFrameStats {
                     "frame.copyOutput"
             },
             new String[] {"sectionsSnapshotted", "sectionCopies", "terrainBuildsCompleted",
-                    "terrainMaterialEpochRejects", "entitiesCaptured", "blockEntitiesCaptured",
-                    "particlesCaptured", "refits", "entityReuse", "entityRigidFitSuccesses",
+                    "terrainMaterialEpochRejects", "voxyFineInstancesOmitted", "entitiesCaptured", "blockEntitiesCaptured",
+                    "particlesCaptured", "weatherColumnsCaptured", "refits", "entityReuse", "entityRigidFitSuccesses",
                     "entityRigidFitFailures", "vmaBufferCreates",
                     "entityModelSubmissions", "entityCuboids",
                     "entityModelQuads", "entityModelVertices", "entityBakedQuads", "entityBakedVertices",
