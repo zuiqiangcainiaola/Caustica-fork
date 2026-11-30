@@ -114,6 +114,8 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 正式候选以无诊断 JVM 参数的 1080p 原生 1 SPP 复拍 F1126。窗区相邻帧亮度差为 4.375/255，与开启诊断的 4.387/255 一致，较诊断关闭降低约 77%。屋顶玻璃在宏面与细网格下透射，旁边立柱和窗台保持遮挡。高楼短程双向接管的抽查帧中窗带连续，停稳后窗框清楚。远端停点的另一次相位更新有逐帧遥测和两端原图，发布瞬间缺一组原帧，列入后续全层级路线。[正式包固定和往返报告](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/bfirst-report.md) · [F1126 正式原图](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d577541-handoff-native-bfirst/screenshots/mosaic-near-fixed-windows-000603.png)
 
+`d577541` 三档均完成首对正式飞行。以 `d97a729` 为基线，48 档 P95 为 11.3739 → 12.1754 ms，P99 为 12.2100 → 13.2210 ms。128 档 P95 为 10.1471 → 10.9064 ms，P99 为 10.7034 → 12.4746 ms。256 档 P95 为 10.5449 → 11.0388 ms，P99 为 11.0703 → 12.4271 ms。六趟均连续提交，超过 50 ms 的帧数均为零。三档的首对 P95 与 P99 均越过相应阈值，正式结论取每版三趟的中位数。48 档使用另一个独立冻结副本重新跑完，前次在预热退出的日志另存。[正式逐趟与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-d577541-progress.json) · [48 档重跑收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-d577541-48-retry-receipt.json)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)

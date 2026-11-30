@@ -4,6 +4,8 @@
 
 当前实机候选 `d577541`，安装包位于 `D:/biancheng/game/Caustica-test-outputs/integration/caustica-d577541.jar`。A–E 当前工作树在 `D:/biancheng/game/Caustica-test-outputs/worktrees`。A 计帧时其他组暂停客户端、编码和构建。
 
+`D:/biancheng/game` 上限为 200,000,000,000 字节，统计包含其隐藏文件和 Git 对象。开跑前按本批最大新增字节预留，画面采集按路线收尾。空间接近上限时优先处理可重建缓存和已核验成片的临时采样帧，保留确切的交界原帧、回放时戳、正式存档和原始测帧数据。
+
 ## A｜大视距性能与加载（codex/voxy-performance-game）
 
 - [x] A1 核对两圈新增已记录地形、地标、实际距离与驻留层级，固定三档路线。屋顶与树冠在 128 档出现，远山脊在 256 档出现；均确认实际 L4 驻留。[机位原图与驻留记录](evidence/performance/baseline.md)
