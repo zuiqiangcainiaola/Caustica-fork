@@ -146,6 +146,14 @@ def main():
     parser.add_argument('--verify-only',action='store_true',help='Read an existing movie and verify it against its source.')
     args = parser.parse_args()
     base = args.instance.resolve()
+    stop_marker = base/f'{args.name}.video-incomplete'
+    if stop_marker.exists():
+        raise ValueError(f'{args.name} video incomplete: {stop_marker.read_text(encoding="ascii").strip()}')
+    receipt = base/f'{args.name}.capture.json'
+    if receipt.is_file():
+        status = json.loads(receipt.read_text(encoding='ascii'))
+        if not status.get('complete', True):
+            raise ValueError(f'{args.name} video incomplete: {status["incomplete_reason"]}')
     with (base/f'{args.name}.tsv').open() as source:
         rows = list(csv.DictReader(source,delimiter='\t'))
     if not rows or any(int(r['index'])!=i or i and timestamp(r)<=timestamp(rows[i-1]) for i,r in enumerate(rows)):

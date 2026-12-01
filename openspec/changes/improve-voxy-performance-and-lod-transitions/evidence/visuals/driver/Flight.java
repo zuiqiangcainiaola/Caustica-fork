@@ -8,6 +8,8 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 // Test-only companion to the archived command/inspection probe.
 public class Flight implements ClientModInitializer {
@@ -97,9 +99,80 @@ public class Flight implements ClientModInitializer {
     private static Object terrain;
     private static Capture capture;
     private static final long VIDEO_SAMPLE_NS = 50_000_000L;
+    private static final int VIDEO_PNG_LIMIT = Integer.getInteger("visualflight.maxVideoPng", 0);
+    private static final long VIDEO_BYTE_LIMIT = Long.getLong("visualflight.maxVideoBytes", 0L);
+    private static final long PNG_RESERVE_BYTES = 9_000_000L;
+    private static VideoBudget videoBudget;
     private static long nextVideo;
     private static int lastLayoutLeg;
     private static List<?> terrainTlas;
+    // The render thread reserves each readback. Screenshots settle on Minecraft's I/O pool.
+    private static final class VideoBudget {
+        private final Path receipt;
+        private int requested;
+        private int written;
+        private int failed;
+        private long writtenBytes;
+        private long peakAccountedBytes;
+        private boolean finished;
+
+        VideoBudget(Path receipt) {
+            this.receipt = receipt;
+        }
+
+        synchronized String reserve() {
+            if (failed != 0) return "video_png_write_failed";
+            if (requested == VIDEO_PNG_LIMIT) return "video_png_limit";
+            long accounted = writtenBytes + (requested - written + 1L) * PNG_RESERVE_BYTES;
+            if (VIDEO_BYTE_LIMIT > 0 && accounted > VIDEO_BYTE_LIMIT) return "video_byte_limit";
+            requested++;
+            peakAccountedBytes = Math.max(peakAccountedBytes, accounted);
+            return null;
+        }
+
+        void complete(Path png, Component message) {
+            long bytes = 0;
+            if (message.getContents() instanceof TranslatableContents contents
+                    && "screenshot.success".equals(contents.getKey())) {
+                try {
+                    bytes = Files.size(png);
+                } catch (IOException ex) {
+                    System.err.println("Could not read completed visual-flight PNG size: " + ex.getMessage());
+                }
+            }
+            settle(bytes);
+        }
+
+        private synchronized void settle(long bytes) {
+            if (bytes > 0 && bytes <= PNG_RESERVE_BYTES) {
+                written++;
+                writtenBytes += bytes;
+            } else {
+                failed++; // Failed or unverifiable writes keep their original reservation.
+            }
+            writeReceiptIfSettled();
+        }
+
+        synchronized void finish() {
+            finished = true;
+            writeReceiptIfSettled();
+        }
+
+        private void writeReceiptIfSettled() {
+            if (!finished || written + failed != requested) return;
+            String record = String.format(Locale.ROOT,
+                    "{\"requested\":%d,\"written\":%d,\"failed\":%d,\"written_bytes\":%d,\"peak_accounted_bytes\":%d}\n",
+                    requested, written, failed, writtenBytes, peakAccountedBytes);
+            Path temporary = receipt.resolveSibling(receipt.getFileName() + ".next");
+            try {
+                Files.writeString(temporary, record, StandardOpenOption.CREATE_NEW);
+                Files.move(temporary, receipt, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException ex) {
+                System.err.println("Could not publish visual-flight write receipt: " + ex.getMessage());
+            }
+        }
+    }
+
     public static void rememberTerrainTlas(List<?> base) {
         if (poses != null && name.startsWith("mosaic-near-cell-settle")) terrainTlas = base;
     }
@@ -202,10 +275,29 @@ public class Flight implements ClientModInitializer {
     private static long trackedSection,trackedColumn;
     private static String trackedPoint;
     private static Set<?> lodRefresh = Set.of();
-    public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(mc->{
-        if(mc.level==null||mc.player==null)return;
-        try {step(mc);} catch(Exception ex){throw new IllegalStateException("visual route",ex);}
-    });}
+    public void onInitializeClient(){
+        if (VIDEO_PNG_LIMIT > 0) {
+            System.out.println("FLIGHT VIDEO PNG LIMIT " + VIDEO_PNG_LIMIT + " BYTES " + VIDEO_BYTE_LIMIT);
+        }
+        ClientTickEvents.END_CLIENT_TICK.register(mc->{
+            if(mc.level==null||mc.player==null)return;
+            try {step(mc);} catch(Exception ex){throw new IllegalStateException("visual route",ex);}
+        });
+    }
+    private static void finish(Path dir, String incomplete) throws IOException {
+        long end = System.nanoTime();
+        log.close();
+        if (incomplete != null) {
+            Files.writeString(dir.resolve(name + ".video-incomplete"), incomplete + "\n", StandardOpenOption.CREATE_NEW);
+        }
+        Files.writeString(dir.resolve(name + ".end-ns"), end + "\n", StandardOpenOption.CREATE_NEW);
+        poses = null;
+        if (videoBudget != null) {
+            videoBudget.finish();
+            videoBudget = null;
+        }
+        System.out.println("FLIGHT DONE " + name);
+    }
     private static void step(Minecraft mc)throws Exception {
         if(poses==null){
             Path dir=mc.gameDirectory.toPath(),job=dir.resolve("flight.txt");
@@ -248,14 +340,11 @@ public class Flight implements ClientModInitializer {
             if(observeFine)scheduling+="\thandoff_point\tsection_wanted\tnative_wanted\tsection_missing\tsection_reextract\tsection_in_flight";
             log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
+            videoBudget = VIDEO_PNG_LIMIT > 0 ? new VideoBudget(dir.resolve(name + ".video-writes.json")) : null;
             poses=path;leg=tick=number=0;lastLayoutLeg=-1;start=System.nanoTime();nextVideo=start;
         }
         if(leg>=poses.size()){
-            long end=System.nanoTime();
-            log.close();
-            Files.writeString(mc.gameDirectory.toPath().resolve(name+".end-ns"),end+"\n",StandardOpenOption.CREATE_NEW);
-            poses=null;
-            System.out.println("FLIGHT DONE "+name);
+            finish(mc.gameDirectory.toPath(), null);
             return;
         }
         Pose dest=poses.get(leg),src=poses.get(Math.max(0,leg-1));
@@ -276,8 +365,19 @@ public class Flight implements ClientModInitializer {
             raw=true;
             nextVideo=start+((now-start)/VIDEO_SAMPLE_NS+1)*VIDEO_SAMPLE_NS;
         }
+        Path dir = mc.gameDirectory.toPath();
+        VideoBudget budget = raw && capture == Capture.VIDEO ? videoBudget : null;
+        var target = mc.gameRenderer.mainRenderTarget();
         try{
-            snapshotLayouts(mc.gameDirectory.toPath(),pos.x,pos.z);
+            if (budget != null) {
+                String stop = target.width == 1920 && target.height == 1080
+                        ? budget.reserve() : "unexpected_render_target_size";
+                if (stop != null) {
+                    finish(dir, stop);
+                    return;
+                }
+            }
+            snapshotLayouts(dir,pos.x,pos.z);
             StringBuilder line=new StringBuilder().append(number).append('\t').append(now).append('\t').append(now-start)
                 .append('\t').append(leg).append('\t').append(tick).append('\t').append(pos.x).append('\t').append(pos.y).append('\t').append(pos.z)
                 .append('\t').append(cam.yRot()).append('\t').append(cam.xRot()).append('\t').append(raw);
@@ -300,7 +400,11 @@ public class Flight implements ClientModInitializer {
                     .append('\t').append(((Map<?,?>)read(terrain,"inFlight")).get(trackedSection));
             }
             log.write(line+"\n");
-            if(raw)Screenshot.grab(mc.gameDirectory,String.format(Locale.ROOT,"%s-%06d.png",name,number),mc.gameRenderer.mainRenderTarget(),1,m->{});
+            if (raw) {
+                String filename = String.format(Locale.ROOT, "%s-%06d.png", name, number);
+                Screenshot.grab(mc.gameDirectory, filename, target, 1,
+                        budget == null ? message -> {} : message -> budget.complete(dir.resolve("screenshots").resolve(filename), message));
+            }
             number++;
         }catch(IOException ex){throw new UncheckedIOException(ex);}finally{terrainTlas=null;}
     }

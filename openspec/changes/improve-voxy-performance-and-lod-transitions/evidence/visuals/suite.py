@@ -320,7 +320,8 @@ def wallclock_legs(telemetry, poses):
     return legs
 
 
-def execute_step(instance, profile, step, process, output, take, radius, compact=False, recenter=None):
+def execute_step(instance, profile, step, process, output, take, radius, compact=False, recenter=None,
+                 max_video_png=0, max_video_bytes=0):
     contents = step.read_text(encoding='ascii')
     lines = contents.splitlines()
     if step.suffix == '.commands':
@@ -353,6 +354,13 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
     tsv = instance/f'{name}.tsv'
     if tsv.exists():
         raise FileExistsError(tsv)
+    capture_path = instance/f'{name}.capture.json'
+    limits = {}
+    if max_video_png:
+        limits = {'max_video_png': max_video_png, 'max_video_bytes': max_video_bytes}
+        pending_capture = {'route': name, 'png': 0, 'complete': False, 'incomplete_reason': 'capture_pending', **limits}
+        with capture_path.open('x', encoding='ascii') as pending_receipt:
+            json.dump(pending_capture, pending_receipt)
     (instance/f'{name}.replay.txt').write_text(contents,encoding='ascii')
     # The server places the spectator at the first pose before local tick movement starts.
     camera = ' '.join(lines[2].split()[1:6])
@@ -365,14 +373,24 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
     ticks = sum(int(line.split()[0]) for line in lines[2:])
     send(instance, 'flight.txt', contents)
     logged(output, f'FLIGHT DONE {name}', process, ticks/20*4+150)
+    stop_marker = instance/f'{name}.video-incomplete'
+    incomplete = stop_marker.read_text(encoding='ascii').strip() if stop_marker.exists() else None
     with tsv.open() as rows:
         telemetry = list(csv.DictReader(rows, delimiter='\t'))
-    if not telemetry:
+    if not telemetry and incomplete is None:
         raise RuntimeError(f'Empty telemetry in {tsv}')
     frames = [instance/'screenshots'/f"{name}-{int(r['index']):06}.png"
               for r in telemetry if r['raw'] == 'true']
-    if not frames and any(line.endswith((' raw',' video')) for line in lines[2:]):
+    if not frames and incomplete is None and any(line.endswith((' raw',' video')) for line in lines[2:]):
         raise RuntimeError(f'No captured frames in {tsv}')
+    writes = None
+    if max_video_png:
+        writes_path = instance/f'{name}.video-writes.json'
+        wait_for(writes_path.is_file, process, 180, f'confirmed PNG writes for {name}')
+        writes = json.loads(writes_path.read_text(encoding='ascii'))
+        if writes['failed'] or writes['requested'] != len(frames) or writes['written'] != len(frames):
+            incomplete = incomplete or 'video_png_write_failed'
+            frames = [frame for frame in frames if png_done(frame)]
     pending = set(frames)
     def all_saved():
         pending.difference_update([f for f in pending if png_done(f)])
@@ -384,10 +402,22 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
         report = '\n'.join(coverage)+'\n'
         (instance/f'{name}.coverage.txt').write_text(report, encoding='utf8')
         print(report, end='', flush=True)
-    with (instance/f'{name}.capture.json').open('x', encoding='ascii') as completed:
-        json.dump({'route': name, 'rendered': len(telemetry), 'png': len(frames),
-                   'continuous_video': step.suffix == '.video',
-                   'wallclock_legs': wallclock_legs(telemetry, lines[2:])}, completed)
+    receipt = {'route': name, 'rendered': len(telemetry), 'png': len(frames),
+               'continuous_video': step.suffix == '.video', 'complete': incomplete is None,
+               'wallclock_legs': wallclock_legs(telemetry, lines[2:]), **limits}
+    if writes is not None:
+        receipt['video_writes'] = writes
+    if incomplete is not None:
+        receipt['incomplete_reason'] = incomplete
+    if max_video_png:
+        settled = capture_path.with_suffix('.next')
+        settled.write_text(json.dumps(receipt), encoding='ascii')
+        settled.replace(capture_path)
+    else:
+        with capture_path.open('x', encoding='ascii') as completed:
+            json.dump(receipt, completed)
+    if incomplete is not None:
+        raise RuntimeError(f'{name} video incomplete: {incomplete}; {len(frames)} original frames preserved')
     if edge and compact:
         observed = compact_crossings(telemetry, threshold, point, 'in')
         passed = {d: bool(hits) and all(h['six_consecutive_pngs'] for h in hits) for d, hits in observed.items()}
@@ -412,7 +442,8 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
 DEFAULT_PROBE = Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/build/voxy-visuals/visualflight.jar')
 
 
-def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE, compact=False):
+def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE, compact=False,
+                max_video_png=0, max_video_bytes=0):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
@@ -428,8 +459,6 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
             or bool(list(mods.glob('sodium-*.jar'))) != installed
             or json.loads((instance/'config/voxy-config.json').read_text())['ingest_enabled']):
         raise ValueError(f'Instance settings or mods do not match profile {profile}: {instance}')
-    if installed:
-        shutil.copy2(probe, mods/'visualflight.jar')
     if any((instance/f).exists() for f in ('flight.txt', 'queue.txt')):
         raise ValueError(f'Instance has pending work: {instance}')
     steps = [directory/profile/filename for filename in json.loads((directory/profile/'order.json').read_text())]
@@ -440,6 +469,11 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
         raise ValueError('Empty step range')
     if set(skip)-set(names):
         raise ValueError(f'Unknown step to skip in {profile}: {set(skip)-set(names)}')
+    selected = [step for step in steps[begin:end] if step.stem.split('-',1)[1] not in skip]
+    if max_video_png and (not installed or len(selected) != 1 or selected[0].suffix != '.video'):
+        raise ValueError('A video PNG limit requires exactly one .video route with the visual probe')
+    if installed:
+        shutil.copy2(probe, mods/'visualflight.jar')
     log = instance/time.strftime('suite-%Y%m%d-%H%M%S.log')
     with log.open('xb') as stdout:
         # The archived argument file contains the instance's original absolute --gameDir.
@@ -448,16 +482,23 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
         old_root = args[args.index('"--gameDir"')+1].strip('"')
         if old_root != instance.as_posix():
             args_file.write_text('\n'.join(line.replace(old_root,instance.as_posix()) for line in args)+'\n',encoding='utf8')
-        process = subprocess.Popen([str(JAVA),f'-Djava.io.tmpdir={instance}','@launch.args'], cwd=instance, stdout=stdout,
+        capture_args = []
+        if max_video_png:
+            capture_args = [f'-Dvisualflight.maxVideoPng={max_video_png}',
+                            f'-Dvisualflight.maxVideoBytes={max_video_bytes}']
+        process = subprocess.Popen([str(JAVA),f'-Djava.io.tmpdir={instance}',*capture_args,'@launch.args'], cwd=instance, stdout=stdout,
                                    stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW, env={**os.environ, 'TMP':str(instance), 'TEMP':str(instance)})
         try:
             with log.open(encoding='utf8', errors='replace') as reader:
                 logged(reader, 'P2 ready', process, 180)
-                for step in steps[begin:end]:
-                    if step.stem.split('-',1)[1] in skip:
-                        continue
+                if max_video_png:
+                    # An archived probe must not silently start a route with no cap.
+                    reader.seek(0)
+                    logged(reader, f'FLIGHT VIDEO PNG LIMIT {max_video_png} BYTES {max_video_bytes}', process, 2)
+                for step in selected:
                     print(f'{instance.name} {step.name}', flush=True)
-                    execute_step(instance, profile, step, process, reader, take, radius, compact)
+                    execute_step(instance, profile, step, process, reader, take, radius, compact,
+                                 max_video_png=max_video_png, max_video_bytes=max_video_bytes)
         finally:
             if process.poll() is None:
                 wait_for(lambda: not (instance/'queue.txt').exists(), process, 30, 'command consumption')
@@ -484,6 +525,8 @@ if __name__ == '__main__':
     run.add_argument('--take', help='Suffix for a repeat capture, e.g. r2. Keeps earlier evidence.')
     run.add_argument('--radius', type=int, help='Voxy distance in chunks during a flight.')
     run.add_argument('--skip', nargs='+', default=(), help='Leave out named steps already captured on this version.')
+    run.add_argument('--max-video-png', type=int, help='Limit a single video route to this many 1080p PNGs.')
+    run.add_argument('--max-video-bytes', type=int, help='Budget for numbered video PNGs, including in-flight writes.')
     args = parser.parse_args()
     if args.action == 'make':
         generate(args.directory)
@@ -491,10 +534,16 @@ if __name__ == '__main__':
         for instance in args.instances:
             for marker in sorted(instance.glob('*.capture.json')):
                 completed = json.loads(marker.read_text())
-                if completed['png']:
+                if completed['png'] and completed.get('complete', True):
                     subprocess.run([sys.executable, str(HERE/'encode.py'), str(instance), completed['route']], check=True)
     else:
         if args.take and not re.fullmatch(r'[A-Za-z0-9-]+',args.take):
             parser.error('Use letters, numbers or hyphens in --take')
+        if args.max_video_png is not None and (args.max_video_png <= 0 or len(args.sessions) != 1):
+            parser.error('--max-video-png requires a positive count and exactly one session')
+        if args.max_video_bytes is not None and (not args.max_video_png or not 0 < args.max_video_bytes < 2**63):
+            parser.error('--max-video-bytes requires --max-video-png and a positive signed 64-bit byte count')
         for session in args.sessions:
-            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '', args.radius,args.skip,args.probe,args.compact_edges)
+            run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '',
+                        args.radius, args.skip, args.probe, args.compact_edges,
+                        args.max_video_png or 0, args.max_video_bytes or 0)
