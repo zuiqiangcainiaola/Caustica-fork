@@ -11,7 +11,7 @@ from pathlib import Path
 from prepare import instance_folder, suite, use_local_temp, validate_client
 
 
-def stationary_frames(client, step, profile, process, log, suffix):
+def stationary_frames(client, step, profile, process, log, suffix, png_limit):
     commands = step.read_text(encoding="ascii").splitlines()
     scene = commands[-1].removeprefix("shot ")
     name = scene + suffix
@@ -35,15 +35,18 @@ def stationary_frames(client, step, profile, process, log, suffix):
     suite.send(client, "flight.txt", plan)
     suite.logged(log, "FLIGHT DONE " + flight, process, 90)
     with (client / (flight + ".tsv")).open() as f:
-        raw = [row for row in csv.DictReader(f, delimiter="\t") if row["raw"] == "true"]
-    if not raw:
+        telemetry = list(csv.DictReader(f, delimiter="\t"))
+    frames, _, incomplete = suite.captured_pngs(client, flight, telemetry, process,
+                                                bounded=bool(png_limit), batch_limit=png_limit)
+    if incomplete:
+        raise suite.IncompleteCapture(flight, incomplete, len(frames))
+    if not frames:
         raise RuntimeError(f"No stationary render sample: {flight}")
-    for row in raw:
-        frame = client / "screenshots" / f"{flight}-{int(row['index']):06d}.png"
+    for frame in frames:
         suite.wait_for(lambda: suite.png_done(frame), process, 30, str(frame))
 
 
-def run(version, profile, mode, take, first, last, instance_set=None):
+def run(version, profile, mode, take, first, last, instance_set=None, *, png_limit=0):
     use_local_temp()
     folder = instance_folder(version, instance_set)
     receipt = json.loads((folder / "inputs.json").read_text())
@@ -66,17 +69,21 @@ def run(version, profile, mode, take, first, last, instance_set=None):
             steps.insert(0, setup)
     suffix = "-" + take
     logpath = client / f"session{suffix}.log"
+    capture_args = [f"-Dvisualflight.maxNumberedPngBytes={png_limit}"] if png_limit else []
+    incomplete = None
     with logpath.open("xb") as output:
         print(f"{version} {client.name} {take}: {logpath}", flush=True)
-        proc = subprocess.Popen([str(suite.JAVA), "@launch.args"], cwd=client, stdout=output,
+        proc = subprocess.Popen([str(suite.JAVA), *capture_args, "@launch.args"], cwd=client, stdout=output,
                                 stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
         try:
             with logpath.open(encoding="utf8", errors="replace") as log:
                 suite.logged(log, "P2 ready", proc, 180)
-                for step in steps:
+                if png_limit:
+                    suite.require_numbered_png_budget(log, proc, png_limit)
+                for index, step in enumerate(steps):
                     print(step.name, flush=True)
                     if step.suffix == ".commands":
-                        stationary_frames(client, step, profile, proc, log, suffix)
+                        stationary_frames(client, step, profile, proc, log, suffix, png_limit)
                     elif step.suffix == ".video":
                         # GDI can return the previous Vulkan frame for a whole recording.
                         # Use this pass for unobstructed wall-clock speed. Its paired
@@ -84,16 +91,27 @@ def run(version, profile, mode, take, first, last, instance_set=None):
                         with tempfile.TemporaryDirectory() as tmp:
                             replay = Path(tmp) / (step.stem + ".flight")
                             replay.write_bytes(step.read_bytes())
-                            suite.execute_step(client, profile, replay, proc, log, suffix, 48)
+                            suite.execute_step(client, profile, replay, proc, log, suffix, 48,
+                                               max_numbered_png_bytes=png_limit)
                     else:
-                        suite.execute_step(client, profile, step, proc, log, suffix, 48)
+                        suite.execute_step(client, profile, step, proc, log, suffix, 48,
+                                           max_numbered_png_bytes=png_limit)
+        except suite.IncompleteCapture as stop:
+            incomplete = dict(status="pending_verification", flight=stop.name, reason=stop.reason,
+                              max_numbered_png_bytes=png_limit, pending_steps=[path.name for path in steps[index:]])
+            print(f"Pending verification: {stop}", flush=True)
         finally:
             if proc.poll() is None:
                 suite.wait_for(lambda: not (client / "queue.txt").exists(), proc, 30, "command consumption")
                 suite.send(client, "queue.txt", "exit\n")
                 proc.wait(timeout=120)
+    if incomplete is not None:
+        incomplete["client_exit_code"] = proc.returncode
+        with (client / f"session{suffix}.incomplete.json").open("x", encoding="ascii") as receipt:
+            json.dump(incomplete, receipt, indent=2)
     if proc.returncode:
         raise RuntimeError(f"Client exited {proc.returncode}: {logpath}")
+    return incomplete is None
 
 
 if __name__ == "__main__":
@@ -105,6 +123,8 @@ if __name__ == "__main__":
     parser.add_argument("--first", help="Optional first step in a single profile")
     parser.add_argument("--last", help="Optional last step in a single profile")
     parser.add_argument("--instance-set", help="Use a separately prepared instance set")
+    parser.add_argument("--max-numbered-png-bytes", type=int,
+                        help="Shared byte budget for numbered PNGs in one light client")
     args = parser.parse_args()
     if not all(re.fullmatch("[0-9a-f]{7,40}", v) for v in args.versions):
         parser.error("Specify prepared revisions")
@@ -112,9 +132,15 @@ if __name__ == "__main__":
         parser.error("Use an alphanumeric evidence label with optional hyphens")
     if args.profile == "both" and (args.first or args.last):
         parser.error("Select the profile for a partial queue")
+    budget = args.max_numbered_png_bytes
+    if budget is not None and (not 0 < budget < 2**63 or len(args.versions) != 1
+                               or args.mode == "both" or args.profile != "light"):
+        parser.error("--max-numbered-png-bytes requires a positive byte count and one light client")
     modes = ("rr", "native") if args.mode == "both" else (args.mode,)
     profiles = ("light", "off") if args.profile == "both" else (args.profile,)
     for mode in modes:
         for version in args.versions:
             for profile in profiles:
-                run(version, profile, mode, args.take, args.first, args.last, args.instance_set)
+                if not run(version, profile, mode, args.take, args.first, args.last, args.instance_set,
+                           png_limit=budget or 0):
+                    raise SystemExit(2)

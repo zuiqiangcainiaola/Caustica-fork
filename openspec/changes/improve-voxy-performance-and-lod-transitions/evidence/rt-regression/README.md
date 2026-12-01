@@ -77,3 +77,19 @@ python -B "$d/observe.py" d97a729 --mode native --take base1 --motion-take coast
 ```
 
 在新一轮采集第一次生成视频时给 `observe.py` 加 `--encode`。对于完整队列连续跑完的取证，只需传相应的版本、模式和 `--take`。
+
+## 342a531 RR 分批与编号 PNG 限额
+
+使用两份独立 RR 冻结副本和同一支 `342a531` 产品包。测试探针从现行 `visuals/driver` 源码构建，安装于有模组 RR 副本，更新该实例集 `inputs.json` 里的探针 SHA-256。此流程等待另行放行的构建和显卡时段。既有 `342a531-full` 原生世界、录像和原图不参与换包。
+
+每行只启动一个客户端，结束后正常存盘退出。执行前按当下 `game` 实测余量核对本批的编号 PNG 额度和总控预留的存档、缓存、日志、固定图与锚点空间。第一个固定批的原图预算为 1,700,000,000 字节，两组移动批各为 6,600,000,000 字节。无模组固定批没有编号 Flight 原帧。每次单独确认开跑，沿用原始队列的相机、采样与 `--first`、`--last` 边界。
+
+```powershell
+$d = 'D:/biancheng/game/Caustica-test-outputs/worktrees/D/openspec/changes/improve-voxy-performance-and-lod-transitions/evidence/rt-regression'
+python -B "$d/run.py" 342a531 --instance-set rr --mode rr --profile light --take rr-fixed-light1 --first inner-reflection-context-48 --last bank-near --max-numbered-png-bytes 1700000000
+python -B "$d/run.py" 342a531 --instance-set rr --mode rr --profile off --take rr-fixed-off1
+python -B "$d/run.py" 342a531 --instance-set rr --mode rr --profile light --take rr-moving-front1 --first coast-raw --last sun-raw --max-numbered-png-bytes 6600000000
+python -B "$d/run.py" 342a531 --instance-set rr --mode rr --profile light --take rr-moving-back1 --first coast-reflection-raw --last coast-cells-raw --max-numbered-png-bytes 6600000000
+```
+
+编号 PNG 在发出读回前逐张预留 9,000,000 字节，成功回调按文件实长结算。额度在整个客户端批次共享，静止驻留序列也属于同一批。旧探针缺少限额启动回执时，队列在首个机位前停止。触顶后保留当趟原帧和 TSV，并记录 `*.video-incomplete` 与 `session-<take>.incomplete.json`。后者列出未完成机位和实际进程退出码。恢复时先重算容量，再用新的 `--take` 重跑待验证机位。
