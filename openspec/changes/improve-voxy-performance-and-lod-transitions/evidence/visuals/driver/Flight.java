@@ -101,14 +101,29 @@ public class Flight implements ClientModInitializer {
     private static final long VIDEO_SAMPLE_NS = 50_000_000L;
     private static final int VIDEO_PNG_LIMIT = Integer.getInteger("visualflight.maxVideoPng", 0);
     private static final long VIDEO_BYTE_LIMIT = Long.getLong("visualflight.maxVideoBytes", 0L);
+    private static final long NUMBERED_PNG_BYTE_LIMIT = Long.getLong("visualflight.maxNumberedPngBytes", 0L);
     private static final long PNG_RESERVE_BYTES = 9_000_000L;
+    private static final PngQuota NUMBERED_PNG_QUOTA =
+            NUMBERED_PNG_BYTE_LIMIT > 0 ? new PngQuota(NUMBERED_PNG_BYTE_LIMIT) : null;
     private static VideoBudget videoBudget;
     private static long nextVideo;
     private static int lastLayoutLeg;
     private static List<?> terrainTlas;
+    // A numbered-PNG batch shares one quota. The legacy video limit has a quota per route.
+    private static final class PngQuota {
+        private final long limit;
+        private long accountedBytes;
+        private boolean writeFailed;
+
+        PngQuota(long limit) {
+            this.limit = limit;
+        }
+    }
+
     // The render thread reserves each readback. Screenshots settle on Minecraft's I/O pool.
     private static final class VideoBudget {
         private final Path receipt;
+        private final PngQuota quota;
         private int requested;
         private int written;
         private int failed;
@@ -118,16 +133,21 @@ public class Flight implements ClientModInitializer {
 
         VideoBudget(Path receipt) {
             this.receipt = receipt;
+            this.quota = NUMBERED_PNG_QUOTA != null ? NUMBERED_PNG_QUOTA : new PngQuota(VIDEO_BYTE_LIMIT);
         }
 
-        synchronized String reserve() {
-            if (failed != 0) return "video_png_write_failed";
-            if (requested == VIDEO_PNG_LIMIT) return "video_png_limit";
-            long accounted = writtenBytes + (requested - written + 1L) * PNG_RESERVE_BYTES;
-            if (VIDEO_BYTE_LIMIT > 0 && accounted > VIDEO_BYTE_LIMIT) return "video_byte_limit";
-            requested++;
-            peakAccountedBytes = Math.max(peakAccountedBytes, accounted);
-            return null;
+        String reserve() {
+            synchronized (quota) {
+                if (quota.writeFailed) return "video_png_write_failed";
+                if (NUMBERED_PNG_QUOTA == null && requested == VIDEO_PNG_LIMIT) return "video_png_limit";
+                if (quota.limit > 0 && quota.limit - quota.accountedBytes < PNG_RESERVE_BYTES) {
+                    return "video_byte_limit";
+                }
+                requested++;
+                quota.accountedBytes += PNG_RESERVE_BYTES;
+                peakAccountedBytes = Math.max(peakAccountedBytes, quota.accountedBytes);
+                return null;
+            }
         }
 
         void complete(Path png, Component message) {
@@ -143,19 +163,25 @@ public class Flight implements ClientModInitializer {
             settle(bytes);
         }
 
-        private synchronized void settle(long bytes) {
-            if (bytes > 0 && bytes <= PNG_RESERVE_BYTES) {
-                written++;
-                writtenBytes += bytes;
-            } else {
-                failed++; // Failed or unverifiable writes keep their original reservation.
+        private void settle(long bytes) {
+            synchronized (quota) {
+                if (bytes > 0 && bytes <= PNG_RESERVE_BYTES) {
+                    written++;
+                    writtenBytes += bytes;
+                    quota.accountedBytes -= PNG_RESERVE_BYTES - bytes;
+                } else {
+                    failed++; // Failed or unverifiable writes keep their original reservation.
+                    quota.writeFailed = true;
+                }
+                writeReceiptIfSettled();
             }
-            writeReceiptIfSettled();
         }
 
-        synchronized void finish() {
-            finished = true;
-            writeReceiptIfSettled();
+        void finish() {
+            synchronized (quota) {
+                finished = true;
+                writeReceiptIfSettled();
+            }
         }
 
         private void writeReceiptIfSettled() {
@@ -279,6 +305,9 @@ public class Flight implements ClientModInitializer {
         if (VIDEO_PNG_LIMIT > 0) {
             System.out.println("FLIGHT VIDEO PNG LIMIT " + VIDEO_PNG_LIMIT + " BYTES " + VIDEO_BYTE_LIMIT);
         }
+        if (NUMBERED_PNG_QUOTA != null) {
+            System.out.println("FLIGHT NUMBERED PNG BYTES " + NUMBERED_PNG_BYTE_LIMIT);
+        }
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
             if(mc.level==null||mc.player==null)return;
             try {step(mc);} catch(Exception ex){throw new IllegalStateException("visual route",ex);}
@@ -340,7 +369,8 @@ public class Flight implements ClientModInitializer {
             if(observeFine)scheduling+="\thandoff_point\tsection_wanted\tnative_wanted\tsection_missing\tsection_reextract\tsection_in_flight";
             log.write("index\tmono_ns\telapsed_ns\tleg\ttick\tx\ty\tz\tyaw\tpitch\traw\t"+String.join("\t",xyz)+scheduling+"\n");
             Files.delete(job);
-            videoBudget = VIDEO_PNG_LIMIT > 0 ? new VideoBudget(dir.resolve(name + ".video-writes.json")) : null;
+            videoBudget = VIDEO_PNG_LIMIT > 0 || NUMBERED_PNG_QUOTA != null
+                    ? new VideoBudget(dir.resolve(name + ".video-writes.json")) : null;
             poses=path;leg=tick=number=0;lastLayoutLeg=-1;start=System.nanoTime();nextVideo=start;
         }
         if(leg>=poses.size()){
@@ -366,7 +396,7 @@ public class Flight implements ClientModInitializer {
             nextVideo=start+((now-start)/VIDEO_SAMPLE_NS+1)*VIDEO_SAMPLE_NS;
         }
         Path dir = mc.gameDirectory.toPath();
-        VideoBudget budget = raw && capture == Capture.VIDEO ? videoBudget : null;
+        VideoBudget budget = raw && (capture == Capture.VIDEO || NUMBERED_PNG_QUOTA != null) ? videoBudget : null;
         var target = mc.gameRenderer.mainRenderTarget();
         try{
             if (budget != null) {

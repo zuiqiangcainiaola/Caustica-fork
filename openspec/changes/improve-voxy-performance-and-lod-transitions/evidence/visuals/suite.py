@@ -320,8 +320,47 @@ def wallclock_legs(telemetry, poses):
     return legs
 
 
+class IncompleteCapture(RuntimeError):
+    def __init__(self, name, reason, frame_count):
+        super().__init__(f'{name} video incomplete: {reason}; {frame_count} original frames preserved')
+        self.name = name
+        self.reason = reason
+
+
+def require_numbered_png_budget(reader, process, limit):
+    reader.seek(0)
+    logged(reader, f'FLIGHT NUMBERED PNG BYTES {limit}', process, 2)
+
+
+def captured_pngs(instance, name, telemetry, process, *, bounded=False, batch_limit=0):
+    stop_marker = instance/f'{name}.video-incomplete'
+    incomplete = stop_marker.read_text(encoding='ascii').strip() if stop_marker.is_file() else None
+    frames = [instance/'screenshots'/f"{name}-{int(row['index']):06}.png"
+              for row in telemetry if row['raw'] == 'true']
+    writes = None
+    if bounded:
+        receipt = instance/f'{name}.video-writes.json'
+        try:
+            wait_for(receipt.is_file, process, 30 if batch_limit else 180, f'confirmed PNG writes for {name}')
+        except TimeoutError:
+            if not batch_limit:
+                raise
+            incomplete = incomplete or 'video_png_write_receipt_timeout'
+            frames = [frame for frame in frames if png_done(frame)]
+        else:
+            writes = json.loads(receipt.read_text(encoding='ascii'))
+            if (writes['failed'] or writes['requested'] != len(frames) or writes['written'] != len(frames)
+                    or (batch_limit and writes['peak_accounted_bytes'] > batch_limit)):
+                incomplete = incomplete or 'video_png_write_failed'
+                frames = [frame for frame in frames if png_done(frame)]
+        if incomplete and not stop_marker.is_file():
+            with stop_marker.open('x', encoding='ascii') as marker:
+                marker.write(incomplete + '\n')
+    return frames, writes, incomplete
+
+
 def execute_step(instance, profile, step, process, output, take, radius, compact=False, recenter=None,
-                 max_video_png=0, max_video_bytes=0):
+                 max_video_png=0, max_video_bytes=0, *, max_numbered_png_bytes=0):
     contents = step.read_text(encoding='ascii')
     lines = contents.splitlines()
     if step.suffix == '.commands':
@@ -358,6 +397,9 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
     limits = {}
     if max_video_png:
         limits = {'max_video_png': max_video_png, 'max_video_bytes': max_video_bytes}
+    if max_numbered_png_bytes:
+        limits['max_numbered_png_bytes'] = max_numbered_png_bytes
+    if limits:
         pending_capture = {'route': name, 'png': 0, 'complete': False, 'incomplete_reason': 'capture_pending', **limits}
         with capture_path.open('x', encoding='ascii') as pending_receipt:
             json.dump(pending_capture, pending_receipt)
@@ -373,24 +415,14 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
     ticks = sum(int(line.split()[0]) for line in lines[2:])
     send(instance, 'flight.txt', contents)
     logged(output, f'FLIGHT DONE {name}', process, ticks/20*4+150)
-    stop_marker = instance/f'{name}.video-incomplete'
-    incomplete = stop_marker.read_text(encoding='ascii').strip() if stop_marker.exists() else None
     with tsv.open() as rows:
         telemetry = list(csv.DictReader(rows, delimiter='\t'))
+    frames, writes, incomplete = captured_pngs(instance, name, telemetry, process, bounded=bool(limits),
+                                               batch_limit=max_numbered_png_bytes)
     if not telemetry and incomplete is None:
         raise RuntimeError(f'Empty telemetry in {tsv}')
-    frames = [instance/'screenshots'/f"{name}-{int(r['index']):06}.png"
-              for r in telemetry if r['raw'] == 'true']
     if not frames and incomplete is None and any(line.endswith((' raw',' video')) for line in lines[2:]):
         raise RuntimeError(f'No captured frames in {tsv}')
-    writes = None
-    if max_video_png:
-        writes_path = instance/f'{name}.video-writes.json'
-        wait_for(writes_path.is_file, process, 180, f'confirmed PNG writes for {name}')
-        writes = json.loads(writes_path.read_text(encoding='ascii'))
-        if writes['failed'] or writes['requested'] != len(frames) or writes['written'] != len(frames):
-            incomplete = incomplete or 'video_png_write_failed'
-            frames = [frame for frame in frames if png_done(frame)]
     pending = set(frames)
     def all_saved():
         pending.difference_update([f for f in pending if png_done(f)])
@@ -409,7 +441,7 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
         receipt['video_writes'] = writes
     if incomplete is not None:
         receipt['incomplete_reason'] = incomplete
-    if max_video_png:
+    if limits:
         settled = capture_path.with_suffix('.next')
         settled.write_text(json.dumps(receipt), encoding='ascii')
         settled.replace(capture_path)
@@ -417,7 +449,7 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
         with capture_path.open('x', encoding='ascii') as completed:
             json.dump(receipt, completed)
     if incomplete is not None:
-        raise RuntimeError(f'{name} video incomplete: {incomplete}; {len(frames)} original frames preserved')
+        raise IncompleteCapture(name, incomplete, len(frames))
     if edge and compact:
         observed = compact_crossings(telemetry, threshold, point, 'in')
         passed = {d: bool(hits) and all(h['six_consecutive_pngs'] for h in hits) for d, hits in observed.items()}
@@ -427,7 +459,8 @@ def execute_step(instance, profile, step, process, output, take, radius, compact
         # A fast-route boundary is a guide: use the measured slow crossing for a focused retry.
         if not all(passed.values()) and recenter is None and all(observed.values()):
             centers = {d: [h['z'] for h in hits] for d, hits in observed.items()}
-            execute_step(instance, profile, step, process, output, take+'-focus-retry', radius, True, centers)
+            execute_step(instance, profile, step, process, output, take+'-focus-retry', radius, True, centers,
+                         max_numbered_png_bytes=max_numbered_png_bytes)
         elif all(passed.values()) and site == 'tower':
             low = min(h['z'] for hits in observed.values() for h in hits)
             high = max(h['z'] for hits in observed.values() for h in hits)
@@ -443,7 +476,7 @@ DEFAULT_PROBE = Path('D:/biancheng/game/Caustica-test-outputs/2026-11-26/bd81/bu
 
 
 def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=DEFAULT_PROBE, compact=False,
-                max_video_png=0, max_video_bytes=0):
+                max_video_png=0, max_video_bytes=0, *, max_numbered_png_bytes=0):
     profile, sep, location = spec.partition('=')
     if not sep or profile not in ('terrain', 'light', 'off'):
         raise ValueError('Expected terrain=INSTANCE, light=INSTANCE or off=INSTANCE')
@@ -472,6 +505,8 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
     selected = [step for step in steps[begin:end] if step.stem.split('-',1)[1] not in skip]
     if max_video_png and (not installed or len(selected) != 1 or selected[0].suffix != '.video'):
         raise ValueError('A video PNG limit requires exactly one .video route with the visual probe')
+    if max_numbered_png_bytes and (not installed or max_video_png):
+        raise ValueError('A numbered PNG budget requires the visual probe and cannot be combined with video limits')
     if installed:
         shutil.copy2(probe, mods/'visualflight.jar')
     log = instance/time.strftime('suite-%Y%m%d-%H%M%S.log')
@@ -486,6 +521,8 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
         if max_video_png:
             capture_args = [f'-Dvisualflight.maxVideoPng={max_video_png}',
                             f'-Dvisualflight.maxVideoBytes={max_video_bytes}']
+        elif max_numbered_png_bytes:
+            capture_args = [f'-Dvisualflight.maxNumberedPngBytes={max_numbered_png_bytes}']
         process = subprocess.Popen([str(JAVA),f'-Djava.io.tmpdir={instance}',*capture_args,'@launch.args'], cwd=instance, stdout=stdout,
                                    stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW, env={**os.environ, 'TMP':str(instance), 'TEMP':str(instance)})
         try:
@@ -495,10 +532,13 @@ def run_session(directory, spec, first, last, take, radius=None, skip=(), probe=
                     # An archived probe must not silently start a route with no cap.
                     reader.seek(0)
                     logged(reader, f'FLIGHT VIDEO PNG LIMIT {max_video_png} BYTES {max_video_bytes}', process, 2)
+                elif max_numbered_png_bytes:
+                    require_numbered_png_budget(reader, process, max_numbered_png_bytes)
                 for step in selected:
                     print(f'{instance.name} {step.name}', flush=True)
                     execute_step(instance, profile, step, process, reader, take, radius, compact,
-                                 max_video_png=max_video_png, max_video_bytes=max_video_bytes)
+                                 max_video_png=max_video_png, max_video_bytes=max_video_bytes,
+                                 max_numbered_png_bytes=max_numbered_png_bytes)
         finally:
             if process.poll() is None:
                 wait_for(lambda: not (instance/'queue.txt').exists(), process, 30, 'command consumption')
@@ -527,6 +567,7 @@ if __name__ == '__main__':
     run.add_argument('--skip', nargs='+', default=(), help='Leave out named steps already captured on this version.')
     run.add_argument('--max-video-png', type=int, help='Limit a single video route to this many 1080p PNGs.')
     run.add_argument('--max-video-bytes', type=int, help='Budget for numbered video PNGs, including in-flight writes.')
+    run.add_argument('--max-numbered-png-bytes', type=int, help='Shared byte budget for all numbered PNGs in one client.')
     args = parser.parse_args()
     if args.action == 'make':
         generate(args.directory)
@@ -543,7 +584,11 @@ if __name__ == '__main__':
             parser.error('--max-video-png requires a positive count and exactly one session')
         if args.max_video_bytes is not None and (not args.max_video_png or not 0 < args.max_video_bytes < 2**63):
             parser.error('--max-video-bytes requires --max-video-png and a positive signed 64-bit byte count')
+        if args.max_numbered_png_bytes is not None and (not 0 < args.max_numbered_png_bytes < 2**63
+                or len(args.sessions) != 1 or args.max_video_png is not None):
+            parser.error('--max-numbered-png-bytes requires a positive byte count and one session without video limits')
         for session in args.sessions:
             run_session(args.directory, session, args.first, args.last, '-'+args.take if args.take else '',
                         args.radius, args.skip, args.probe, args.compact_edges,
-                        args.max_video_png or 0, args.max_video_bytes or 0)
+                        args.max_video_png or 0, args.max_video_bytes or 0,
+                        max_numbered_png_bytes=args.max_numbered_png_bytes or 0)
