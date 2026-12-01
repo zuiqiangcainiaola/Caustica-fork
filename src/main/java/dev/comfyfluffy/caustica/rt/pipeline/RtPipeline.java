@@ -135,11 +135,12 @@ public final class RtPipeline {
     public static RtPipeline create(RtContext ctx, String[] rgen, String[] rmiss, String rchit, String rahit, int pushConstantSize, boolean withBlockAlbedoAtlas, int extraStorageImages, int bindlessTextures, boolean skyAtlas) {
         VkDevice vk = ctx.vk();
         boolean hasAhit = rahit != null;
+        int skySamplers = skyAtlas ? 2 : 0;
         String label = "world RT pipeline";
         if (bindlessTextures > 0) {
             long requiredCombinedSamplers = Math.addExact(
                     Math.multiplyExact((long) bindlessTextures, BINDLESS_BINDINGS),
-                    withBlockAlbedoAtlas ? 1L : 0L);
+                    (withBlockAlbedoAtlas ? 1L : 0L) + skySamplers);
             long deviceLimit = ctx.updateAfterBindCombinedImageSamplerLimit();
             if (requiredCombinedSamplers > deviceLimit) {
                 throw new UnsupportedOperationException("Configured bindless texture capacity " + bindlessTextures
@@ -153,7 +154,6 @@ public final class RtPipeline {
             // Sky rewrite: the vanilla celestials atlas (sun + moon phases), sampled by world.rmiss to
             // draw the sun/moon discs. Canonical material pages live in the bindless set, not set 0.
             int skyBinding = skyAtlas ? materialBase : -1;
-            int skySamplers = skyAtlas ? 1 : 0;
             int bindingCount = firstExtraBinding + extraStorageImages + skySamplers;
             VkDescriptorSetLayoutBinding.Buffer binds = VkDescriptorSetLayoutBinding.calloc(bindingCount, stack);
             binds.get(0).binding(0).descriptorType(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR)
@@ -169,8 +169,8 @@ public final class RtPipeline {
                 binds.get(firstExtraBinding + e).binding(firstExtraBinding + e).descriptorType(VK10.VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
                         .descriptorCount(1).stageFlags(VK_SHADER_STAGE_RAYGEN_BIT_KHR);
             }
-            if (skyAtlas) {
-                binds.get(skyBinding).binding(skyBinding).descriptorType(VK10.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+            for (int i = 0; i < skySamplers; i++) {
+                binds.get(skyBinding + i).binding(skyBinding + i).descriptorType(VK10.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
                         .descriptorCount(1).stageFlags(VK_SHADER_STAGE_MISS_BIT_KHR);
             }
             VkDescriptorSetLayoutCreateInfo dslci = VkDescriptorSetLayoutCreateInfo.calloc(stack).sType$Default().pBindings(binds);
@@ -428,6 +428,12 @@ public final class RtPipeline {
 
     public boolean hasSkyAtlas() {
         return skyAtlasBinding >= 0;
+    }
+
+    public void setEndSkyTexture(long imageView, long sampler) {
+        if (hasSkyAtlas()) {
+            writeAtlasBinding(skyAtlasBinding + 1, imageView, sampler);
+        }
     }
 
     private void writeAtlasBinding(int binding, long imageView, long sampler) {

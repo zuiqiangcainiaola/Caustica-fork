@@ -4,6 +4,7 @@ module world_common;
 
 // Covers both sides of Voxy's largest supported 32768-block view for secondary rays.
 public static const float WORLD_RAY_LIMIT = 66000.0;
+public static const uint END_SKY_FLAG = 1u << 12u;
 // Read-only device pointer with explicit std430 layout. The layout parameter is LOAD-BEARING: a bare
 // Ptr<T> gets Slang's "natural" layout (no vec4 16-byte alignment → e.g. WorldPush.sunDir lands at 200
 // instead of the Java writer's 208, silently reading garbage) and additionally requires the
@@ -50,7 +51,7 @@ public struct WorldPush {
     public uint     spp;
     public float2   jitter;
     public uint     flags;            // bit0 submerged, bit4 waves, bit5 water fog, bit6 air fog, bit7 shafts;
-                                     // bit8 POM, bit9 planar clouds, bits10..11 cloud detail quality;
+                                     // bit8 POM, bit9 planar clouds, bits10..11 cloud detail quality, bit12 End sky;
                                      // bits16..23 POM depth, bits24..31 cloud density percent
     public uint     maxBounces;
     public float4   sunDir;           // xyz true sun direction, w dayFactor 0..1

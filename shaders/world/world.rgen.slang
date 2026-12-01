@@ -61,6 +61,7 @@ public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVo
     // a dielectric it is whatever the parent was travelling through.
     MediumStack medium = seg.medium;
     bool waterWaves = (worldPush.flags & 16u) != 0u; // animated wave-normal perturbation
+    bool hasCelestialLight = (worldPush.flags & END_SKY_FLAG) == 0u;
     float waterWaveStrength = waterWaves ? clamp(worldPush.waterTuning.x, 0.0, 2.0) : 0.0;
     bool waterFog = (worldPush.flags & 32u) != 0u; // water-medium haze + directional Tyndall scattering
     float waterFogStrength = clamp(worldPush.waterAnchor.w, 0.0, 2.0);
@@ -230,7 +231,7 @@ public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVo
             // camera side.
             float signedNdl = dot(n, lightDir);
             float ndl = abs(signedNdl);
-            if (ndl > 0.0) {
+            if (hasCelestialLight && ndl > 0.0) {
                 float3 shadowOrigin = hitPos + (signedNdl >= 0.0 ? n : -n) * SURF_BIAS;
                 float3 vis = visibility(shadowOrigin, lightDir, WORLD_RAY_LIMIT).transmittance;
                 vis *= cloudSunTransmittance(worldPush, shadowOrigin, lightDir);
@@ -308,7 +309,7 @@ public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVo
             lightDir = sampleSquare(lightDir, lightHalfAngle, seed);
         }
         float ndl = max(0.0, dot(n, lightDir));
-        if (ndl > 0.0) {
+        if (hasCelestialLight && ndl > 0.0) {
             VisibilityResult shadow = visibility(p, lightDir, WORLD_RAY_LIMIT);
             float3 vis = shadow.transmittance * payloadParallaxShadow();
             vis *= cloudSunTransmittance(worldPush, p, lightDir);
@@ -351,7 +352,7 @@ public float3 tracePath(PathSegment seg, uint2 pix, uint sampleIndex, bool airVo
         // through them toward the light source). Shadow ray fires from the back face to avoid
         // self-occlusion. cosT = dot(lightDir, rd): rd tracks the ray toward the sun when the sun is
         // behind the slab, giving cosT ≈ 1 → forward-scatter peak.
-        if (sss > 0.0 && hitDepth <= MAX_SSS_INDIRECT_DEPTH) {
+        if (hasCelestialLight && sss > 0.0 && hitDepth <= MAX_SSS_INDIRECT_DEPTH) {
             float backNdl = max(0.0, dot(-n, lightDir));
             if (backNdl > 0.0) {
                 VisibilityResult shadowBack = visibility(hitPos - n * SURF_BIAS, lightDir, WORLD_RAY_LIMIT);

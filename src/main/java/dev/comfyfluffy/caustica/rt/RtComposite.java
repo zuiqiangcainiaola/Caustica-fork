@@ -34,6 +34,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.MoonPhase;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -158,6 +159,8 @@ public final class RtComposite {
     // penumbrae). Radii in degrees; the real sun/moon are ~0.27°, but a touch larger reads pleasantly.
     private static final int WATER_ANCHOR_MASK = 4095;
     private static final Identifier SUN_ID = Identifier.withDefaultNamespace("sun");
+    private static final Identifier END_SKY_TEXTURE = Identifier.withDefaultNamespace("textures/environment/end_sky.png");
+    private static final int END_SKY_FLAG = 1 << 12;
     private static final Identifier[] MOON_IDS = createMoonIds();
     // Celestial rotation axis (the pole the sun/moon arc about): perpendicular to the east-west arc,
     // tilted by SUN_NOON_SOUTH_TILT. Pushed so the sky shader can build the sun/moon square's tangent
@@ -664,6 +667,8 @@ public final class RtComposite {
         long celView = celestialsAtlasView();
         if (worldPipeline.hasSkyAtlas()) {
             worldPipeline.setSkyAtlas(celView != 0L ? celView : atlasView, sampler);
+            var endSky = Minecraft.getInstance().getTextureManager().getTexture(END_SKY_TEXTURE);
+            worldPipeline.setEndSkyTexture(vkImageView(endSky.getTextureView()), sampler);
         }
         setCelestialUvAtlas(celView);
         // Atlas UVs and material IDs are one resource epoch. Drop old terrain as a unit rather than
@@ -953,6 +958,10 @@ public final class RtComposite {
             // now, so that bit is unused rather than reassigned, to avoid a stale reader elsewhere.
             int flags = 0;
             var level = client.level;
+            boolean endSky = level != null && level.dimensionType().skybox() == DimensionType.Skybox.END;
+            if (endSky) {
+                flags |= END_SKY_FLAG;
+            }
             if (level != null) {
                 cameraBlockPos.set(Mth.floor(camX), Mth.floor(camY), Mth.floor(camZ));
                 // Height-aware, mirroring vanilla's own Camera.getFluidInCamera(): a plain block-granular
@@ -973,10 +982,10 @@ public final class RtComposite {
             if (airFog()) {
                 flags |= 1 << 6;
             }
-            if (volumetricLight()) {
+            if (!endSky && volumetricLight()) {
                 flags |= 1 << 7;
             }
-            if (CausticaConfig.Rt.Composite.PLANAR_CLOUDS.value()) {
+            if (!endSky && CausticaConfig.Rt.Composite.PLANAR_CLOUDS.value()) {
                 flags |= 1 << 9;
             }
             flags |= CausticaConfig.Rt.Composite.CLOUD_QUALITY.value() << 10;
@@ -1026,7 +1035,7 @@ public final class RtComposite {
             // not a block-atlas sprite — see ModelBakery.BREAKING_LOCATIONS/DESTROY_TYPES), so any newly
             // resolved slot rides along with the uploadPending() call right below.
             BreakEntry[] breaking = breakingEntries(terrain);
-            SkyPush sky = skyPush(terrain);
+            SkyPush sky = skyPush(terrain, endSky);
             // Full X/Z rebase keeps the non-periodic cloud field continuous across terrain rebases.
             // Float integer precision becomes coarse only at extreme coordinates beyond ~16M blocks.
             Float4 cloudAnchor = new Float4(terrain.blockX, terrain.blockZ,
@@ -1045,7 +1054,7 @@ public final class RtComposite {
                     + sky.weather().y() * CausticaConfig.Rt.Composite.AIR_FOG_THUNDER.value();
             float fogTime = Mth.lerp(fogLowSun, CausticaConfig.Rt.Composite.AIR_FOG_NOON.value(),
                     CausticaConfig.Rt.Composite.AIR_FOG_MORNING.value());
-            float fogScale = fogWeather * fogTime;
+            float fogScale = endSky ? 1.0f : fogWeather * fogTime;
             Float4 airVolume = new Float4(0.0008f * CausticaConfig.Rt.Composite.AIR_FOG_BASE.value()
                     * airFogStrength() * fogScale, 0.004f, 64.0f - terrain.blockY, 512.0f);
             new WorldPushData(
@@ -1286,23 +1295,31 @@ public final class RtComposite {
      * interpolated). {@code caustica.rt.sunNoonSouthDeg} tilts the east-west arc toward south (+Z) at
      * noon.
      */
-    private SkyPush skyPush(RtTerrain terrain) {
+    private SkyPush skyPush(RtTerrain terrain, boolean endSky) {
         float sunX, sunY, sunZ, dayFactor, lx, ly, lz, rr, rg, rb, lightRadius;
         float moonX, moonY, moonZ, moonPhase, starAngle, starBrightness;
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var probe = mc.gameRenderer.mainCamera().attributeProbe();
         var level = mc.level;
-        float rain = level != null ? level.getRainLevel(partial) : 0.0f;
+        float rain = level != null && !endSky ? level.getRainLevel(partial) : 0.0f;
         float wetness = surfaceWetness.update(level, level != null ? level.getGameTime() : 0L, rain);
+        int packedFog = probe.getValue(EnvironmentAttributes.FOG_COLOR, partial);
+        Float3 fogColor = linearColor(packedFog);
+        if (endSky) {
+            // Keep the shading basis finite for paths that normalize the light direction.
+            // Zero radiance leaves lighting to emissive surfaces and the End sky.
+            Float4 up = new Float4(0f, 1f, 0f, 0f);
+            Float4 zero = new Float4(0f, 0f, 0f, 0f);
+            Float4 endFog = new Float4(fogColor.x(), fogColor.y(), fogColor.z(), 0f);
+            return new SkyPush(up, up, zero, up, zero, zero, zero, zero, endFog, wetness);
+        }
         float thunder = level != null ? level.getThunderLevel(partial) : 0.0f;
         int skyFlashTime = level != null ? ((ClientLevelInvoker) level).caustica$getSkyFlashTime() : 0;
         float lightningFlash = Mth.clamp(skyFlashTime / 2.0f, 0.0f, 1.0f);
         float cloudTime = level != null ? (float) ((level.getGameTime() + partial) / 20.0 % 3600.0) : 0.0f;
-        int packedFog = probe.getValue(EnvironmentAttributes.FOG_COLOR, partial);
         int packedCloud = probe.getValue(EnvironmentAttributes.CLOUD_COLOR, partial);
         float cloudHeight = probe.getValue(EnvironmentAttributes.CLOUD_HEIGHT, partial);
-        Float3 fogColor = linearColor(packedFog);
         Float3 cloudColor = linearColor(packedCloud);
         // Cap the cloud-colour share hard. weatherColor also drives the air fog's radiance (air_volume),
         // and CLOUD_COLOR goes near-black in a thunderstorm, so a full blend erased the fog exactly when

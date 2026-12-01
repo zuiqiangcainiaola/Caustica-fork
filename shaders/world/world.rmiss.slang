@@ -10,12 +10,14 @@
 // added on every miss (any bounce): stars aren't a NEE light, so they never double-count.
 import world_common;
 import cloud_volume;
+import math;
 
 [[vk::push_constant]] WorldPushConstants pc;
 
 // Vanilla celestials atlas (sun + moon-phase sprites), bound by RtComposite. Sampled with an explicit
 // LOD (no derivatives in a miss shader). The sun/moon discs are drawn from its real texels.
 [[vk::binding(9, 0)]] Sampler2D celestialsAtlas;
+[[vk::binding(10, 0)]] Sampler2D endSkyTexture;
 
 static const float PI = 3.14159265359;
 float pow2(float x) { return x * x; }
@@ -256,10 +258,21 @@ WeatherCloudResult weatherCloud(WorldPush worldPush, float3 rayOrigin, float3 di
     return result;
 }
 
-[shader("miss")]
-void main(inout Payload payload) {
-    WorldPush worldPush = ConstPtr<WorldPush>(pc.worldPushAddr)[0];
-    float3 dir = normalize(WorldRayDirection());
+// Invert the six face rotations of SkyRenderer.buildEndSky. Each face repeats the tile 16 times.
+float2 endSkyUv(float3 dir) {
+    float3 a = abs(dir);
+    float2 face;
+    if (a.y >= max(a.x, a.z)) {
+        face = float2(dir.x, dir.y < 0.0 ? dir.z : -dir.z) / a.y;
+    } else if (a.x >= a.z) {
+        face = float2(dir.x > 0.0 ? dir.y : -dir.y, dir.z) / a.x;
+    } else {
+        face = float2(dir.x, dir.z > 0.0 ? dir.y : -dir.y) / a.z;
+    }
+    return (face + 1.0) * 8.0;
+}
+
+float3 atmosphereSky(WorldPush worldPush, float3 dir, bool showCelestial) {
     float day = worldPush.sunDir.w;
     float3 sd = worldPush.sunDir.xyz;
     float SdotU = sd.y;
@@ -268,7 +281,6 @@ void main(inout Payload payload) {
     float starBrightness = worldPush.lightRadiance.w;
     float weatherSky = weatherSkyFactor(worldPush.weather);
     float weatherDirect = 1.0;
-    bool showCelestial = (payload.flags & PAYLOAD_SHOW_CELESTIAL) != 0u;
 
     // Physically-based in-scattering: blue zenith, bright/desaturated horizon, warm Mie halo + red
     // sunset all fall out of the Rayleigh/Mie/ozone march. At night the sun is below the horizon so the
@@ -333,7 +345,20 @@ void main(inout Payload payload) {
     // transmittance still leaves the sun white after tone mapping when rain clouds cover its direction.
     float discTransmittance = cloud.transmittance * cloud.transmittance;
     discTransmittance *= discTransmittance;
-    col = col * cloud.transmittance + cloud.radiance + celestialRadiance * discTransmittance;
+    return col * cloud.transmittance + cloud.radiance + celestialRadiance * discTransmittance;
+}
+
+[shader("miss")]
+void main(inout Payload payload) {
+    WorldPush worldPush = ConstPtr<WorldPush>(pc.worldPushAddr)[0];
+    float3 dir = normalize(WorldRayDirection());
+    float3 col;
+    if ((worldPush.flags & END_SKY_FLAG) != 0u) {
+        // The vanilla quad tint is 0xff282828. The texture view is UNORM, while RT consumes linear RGB.
+        col = srgbToLinear(endSkyTexture.SampleLevel(endSkyUv(dir), 0.0).rgb * (40.0 / 255.0));
+    } else {
+        col = atmosphereSky(worldPush, dir, (payload.flags & PAYLOAD_SHOW_CELESTIAL) != 0u);
+    }
 
     // albedo is a half3 lane, so the sky's HDR radiance is clamped to half's finite range rather than
     // allowed to round up to +inf and propagate as NaN through the path throughput. This is a guard, not
