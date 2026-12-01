@@ -128,9 +128,11 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 12 月 1 日，128 档首对均完整飞行 96 秒，记录 9,639 和 8,734 个帧间隔。`d97a729` → `342a531` 的 P95 为 10.8889 → 12.0665 ms（+10.81%），P99 为 11.5899 → 14.3479 ms（+23.80%），超过 50 ms 的帧均为零。16.7 ms 内为 99.647% → 99.428%，33.3 ms 内为 99.990% → 99.977%。整次进程的整卡峰值显存为 3,145 → 3,701 MiB。航线 GPU 利用率中位均为 100%，核心频率中位为 1,800 → 1,710 MHz、温度中位为 88.27 → 88.46 °C。候选航线 Java 平均占用由 2.02 升到 3.89 个逻辑核，采样中的待处理地形任务中位由 3 升到 337。该对越过阈值。正式中位值仍需其余有效配对。
 
-随后 256 档候选航线在第 36.891、55.854、58.592 秒出现三次最小化后恢复，第一次恢复约 10 毫秒后 Vulkan 返回 `VK_ERROR_OUT_OF_DATE_KHR`。原始日志留存，该趟不计入验收，运行器在下一启动前停止。最小化的起因待查。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json) · [操作系统窗口记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-fps-256-new-3/window.csv)
+随后 256 档候选航线在第 36.891、55.854、58.592 秒出现三次最小化后恢复，第一次恢复约 10 毫秒后 Vulkan 返回 `VK_ERROR_OUT_OF_DATE_KHR`。原始日志留存，该趟不计入验收，运行器在下一启动前停止。最小化的起因待查。256 基线尚未启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json) · [操作系统窗口记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-fps-256-new-3/window.csv)
 
 256 档用新的独立冻结副本补跑。预热前已检查窗口三个位置可见，起飞前约 10 秒又记录两次最小化后的恢复及一次 `VK_ERROR_OUT_OF_DATE_KHR`。最后一次成功呈现早于起飞 10.426 秒；96.005 秒航线内没有呈现样本。起终点的五处目标均有驻留遥测，不能用它代替画面呈现时间。客户端正常存盘退出，队列停止在第 4 趟启动前。本趟不计入成绩。[补跑逐时点及原始数据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-256-retry-interruption.json)
+
+48 档基线按配对设置完整飞行 96.049 秒，记录 9,589 个帧间隔，P95 为 10.9930 ms，P99 为 12.0203 ms，超过 50 ms 的帧为零。候选在第 58.632 秒记录到窗口最小化，最后一次成功呈现在 58.700 秒。已保存 5,757 次航线内成功呈现，末尾 37.338 秒缺呈现样本，候选此次不计入验收。17:34:22 正常存盘，用户暂停后保留原始日志和单趟重跑入口。[有效基线](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-48-base-accepted.json) · [候选中断收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-slot6-pause-and-interruption.json)
 
 ### 342a531 原生遮挡、岸线、倒影和低太阳阴影
 
