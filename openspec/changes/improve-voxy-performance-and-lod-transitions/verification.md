@@ -126,7 +126,15 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 12 月 1 日，128 档首对均完整飞行 96 秒，记录 9,639 和 8,734 个帧间隔。`d97a729` → `342a531` 的 P95 为 10.8889 → 12.0665 ms（+10.81%），P99 为 11.5899 → 14.3479 ms（+23.80%），超过 50 ms 的帧均为零。16.7 ms 内为 99.647% → 99.428%，33.3 ms 内为 99.990% → 99.977%。整次进程的整卡峰值显存为 3,145 → 3,701 MiB。航线 GPU 利用率中位均为 100%，核心频率中位为 1,800 → 1,710 MHz、温度中位为 88.27 → 88.46 °C。候选航线 Java 平均占用由 2.02 升到 3.89 个逻辑核，采样中的待处理地形任务中位由 3 升到 337。该对越过阈值。正式中位值仍需其余有效配对。
 
-随后 256 档候选航线记录 3 次窗口恢复与 1 次失败呈现，原始日志留存，该趟不计入验收，运行器在下一启动前停止。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json)
+随后 256 档候选航线在第 36.891、55.854、58.592 秒出现三次最小化后恢复，第一次恢复约 10 毫秒后 Vulkan 返回 `VK_ERROR_OUT_OF_DATE_KHR`。原始日志留存，该趟不计入验收，运行器在下一启动前停止。最小化的起因待查。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json) · [操作系统窗口记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-fps-256-new-3/window.csv)
+
+### 342a531 原生遮挡、岸线、倒影和低太阳阴影
+
+同一冻结岛屿、1920×1080 原生 1 SPP、4 次反弹、手动 EV 0，原版视距 3。基线与候选在近墙机位均能遮住墙后的街区并在返回时露出。候选东岸连续水点为 Y=62.8889，窄岸固定两端按已记录的 L2 实心 Y=64 和 L1 水面 Y=62.8889 呈现。南北和四格路线核过 38 次实际归属变化，水面和陆缘保持接续。[同机位与逐场判读](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/native-regression.md)
+
+旧上限内外以 39° 低头后，48 区块的近水中可以辨出远楼倒置窗列。旧外 20 区块同机位缺少目标远楼的窗列，保留较近楼的倒影，两个版本的同机位对照一致。低太阳移动第 631→632 帧实际从 L2 切到 L3，白色接收面暗带连续，中央 RGB 中位数两帧均为 (85,109,132)。原生无模组旧内 4° 环境图偏航、俯仰有误差，此图待补。最深低头段的逐窗连续性、楼段自身 LOD 切换和反向 L3→L2 阴影待验证。DLSS-RR 尚未用此包实测。[逐次截图、坐标和实际网格来源](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/native-regression.md)
+
+窄岸固定眼位 `(-27416.5,93.62,36316.5)`，偏航 90°、俯仰 19°。同位六张原帧取样重算后，`02c929e` → `342a531` 的相邻取样全幅平均绝对亮度差为 16.405 → 7.972，远景区为 53.242 → 24.415，水面为 3.843 → 2.858。候选仍有可辨远景闪动。五条原速录像共 131.649 秒、746,057,066 字节，逐包时戳最大偏差 0.918 毫秒，原图和发布记录保留。[区域亮度指标](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/pixel-measurements.json) · [五条原速录像与验证收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/video-index.json)
 
 ### 公开实现中的远景接管和面材质
 
