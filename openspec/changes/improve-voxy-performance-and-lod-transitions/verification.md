@@ -136,11 +136,21 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 窄岸固定眼位 `(-27416.5,93.62,36316.5)`，偏航 90°、俯仰 19°。同位六张原帧取样重算后，`02c929e` → `342a531` 的相邻取样全幅平均绝对亮度差为 16.405 → 7.972，远景区为 53.242 → 24.415，水面为 3.843 → 2.858。候选仍有可辨远景闪动。五条原速录像共 131.649 秒、746,057,066 字节，逐包时戳最大偏差 0.918 毫秒，原图和发布记录保留。[区域亮度指标](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/pixel-measurements.json) · [五条原速录像与验证收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/video-index.json)
 
+### 342a531 原生高楼正常速度往返
+
+原生 1920×1080、1 SPP、手动 EV 0，原版视距 8、Voxy 128。相机完整往返，去程和返程约 23.75 格/秒。88.158 秒成片以 1,353 张原帧逐一编码，样本最大时戳误差 1.052 ms。F1075→F1077 的原始间隔为 397.264 ms，成片为 397 ms。实际发布记录覆盖原版接管、Voxy 细网格接宏瓦片，以及 L1/L2、L2/L3、L3/L4 三处局部混合。回程有发布时相邻原帧，去程用发布两侧最近的已采帧核对。两向慢速连续帧、进入中段和离开固定镜头及 RR 仍待验证。[正常速度录像](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-342a531-handoff-native-btower/tower-full-wallclock.mp4) · [逐帧时戳、相机和驻留](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-342a531-handoff-native-btower/tower-full.tsv) · [录像验证](D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-342a531-handoff-native-btower/tower-full-wallclock.video-check.json)
+
+### 待实机隔离验证的性能改动
+
+以 `342a531` 分别生成只替换 `world.rahit.spv` 的按距离提前判定归属版本，以及只替换 `world.rchit.spv` 的宏水面版本。前者在阈值两端跳过哈希，后者在零 UV 的宏水面跳过顶点读取和纹理密度计算。两包均通过 Slang、`spirv-val` Vulkan 1.2、382 条目 CRC 和包内容对比。两项的帧耗及画面仍待独占显卡验证。[归属分支结果](D:/biancheng/game/Caustica-test-outputs/ownership-distance-342a531/short-circuit.json) · [宏水分支结果](D:/biancheng/game/Caustica-test-outputs/voxy-water-vertex-342a531/short-circuit.json)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
 
 Photon 将 Voxy 面的采样颜色与染色相乘，另存材质和光照。Bliss 的 DH 地形着色器提供按距离丢弃近端远景片元的可选路径。前者可用于核对红桥与树冠的材质信息，后者依赖近景能够补上被裁去的区域。对于已经拍到的细网格排队问题，复测需同时检查可见窗格与实际驻留。[Photon 实心材质](https://github.com/sixthsurge/photon/blob/2a3d502c17d2e310412c717be47241f014cba7fc/shaders/program/voxy_opaque.glsl) · [Bliss 距离裁剪](https://github.com/X0nk/Bliss-Shader/blob/81e403ed308141039a09d792a36f8eb328898a60/shaders/dimensions/DH_solid.fsh#L159-L168)
+
+Photon 给 Voxy 分配独立的深度和不透明、半透明绘制输出，同时传入相机历史和时域抖动。它的 TAAU 在亮度和色度空间限制历史颜色，并让是否发生夹取参与闪动控制。以此为参照，Caustica 的原生停稳诊断将同帧记录混合前 HDR、重投影前后深度、历史拒绝原因和实际夹取幅度，用于区分光追输入噪声和合成阶段剩余闪动。[Photon Voxy 接口](https://github.com/sixthsurge/photon/blob/main/shaders/program/voxy.json) · [Photon 时域夹取](https://github.com/sixthsurge/photon/blob/main/shaders/program/c4_taa_exposure.fsh)
 
 性能与画面基线为 `d97a72951e1dffa77447d1799414e5e586724b57`。已用逐字节比较核对 `build/voxy-phase4/phase3-caustica-0.5.jar` 与集成前的 `build/libs/caustica-0.5.jar` 一致，ZIP 校验通过。工作树的共同起点 `b6302e4` 只增加本轮规范。
 
