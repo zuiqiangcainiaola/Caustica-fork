@@ -128,6 +128,8 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 随后 256 档候选航线在第 36.891、55.854、58.592 秒出现三次最小化后恢复，第一次恢复约 10 毫秒后 Vulkan 返回 `VK_ERROR_OUT_OF_DATE_KHR`。原始日志留存，该趟不计入验收，运行器在下一启动前停止。最小化的起因待查。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json) · [操作系统窗口记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-fps-256-new-3/window.csv)
 
+256 档用新的独立冻结副本补跑。预热前已检查窗口三个位置可见，起飞前约 10 秒又记录两次最小化后的恢复及一次 `VK_ERROR_OUT_OF_DATE_KHR`。最后一次成功呈现早于起飞 10.426 秒；96.005 秒航线内没有呈现样本。起终点的五处目标均有驻留遥测，不能用它代替画面呈现时间。客户端正常存盘退出，队列停止在第 4 趟启动前。本趟不计入成绩。[补跑逐时点及原始数据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-256-retry-interruption.json)
+
 ### 342a531 原生遮挡、岸线、倒影和低太阳阴影
 
 同一冻结岛屿、1920×1080 原生 1 SPP、4 次反弹、手动 EV 0，原版视距 3。基线与候选在近墙机位均能遮住墙后的街区并在返回时露出。候选东岸连续水点为 Y=62.8889，窄岸固定两端按已记录的 L2 实心 Y=64 和 L1 水面 Y=62.8889 呈现。南北和四格路线核过 38 次实际归属变化，水面和陆缘保持接续。[同机位与逐场判读](D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/native-regression.md)
