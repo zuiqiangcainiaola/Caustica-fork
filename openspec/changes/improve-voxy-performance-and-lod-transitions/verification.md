@@ -124,6 +124,8 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 标准 Gradle 构建、106 项 JUnit、382 项 CRC 和 3 项 OpenSpec 严格校验通过。JAR 为 21,490,787 字节，与 Gradle 输出逐字节一致。相对 `d577541`，ZIP 条目内容只有 `RtFrameStats.class` 改变。后续最终验收锁定此包，阶段包的性能、截图和存档结果继续按各自版本记录。[当前可安装 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-342a531.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-342a531.log)
 
+12 月 1 日，`342a531` 的 C1–C4 正式功能回归通过。新 JVM 在原版加载范围外恢复红塔，黄塔旧址保持空气。冷启动末段偏航偏移 0.15°，实际采用前段完全同角度的原帧。关闭采集后未录区保持无页，末地和主世界的首张世界原帧均无上一维度残影。移除 Voxy 和 Sodium 后同机位近水和海床仍可见。两档固定立面实测为 Voxy 细分段和原版，窗框和白色阳台都保留，旧亮绿条未复现。七个客户端均正常存盘，保留 344 张原图。[复现设置、关键坐标和实拍](evidence/compat-342a531/result.md)
+
 12 月 1 日，128 档首对均完整飞行 96 秒，记录 9,639 和 8,734 个帧间隔。`d97a729` → `342a531` 的 P95 为 10.8889 → 12.0665 ms（+10.81%），P99 为 11.5899 → 14.3479 ms（+23.80%），超过 50 ms 的帧均为零。16.7 ms 内为 99.647% → 99.428%，33.3 ms 内为 99.990% → 99.977%。整次进程的整卡峰值显存为 3,145 → 3,701 MiB。航线 GPU 利用率中位均为 100%，核心频率中位为 1,800 → 1,710 MHz、温度中位为 88.27 → 88.46 °C。候选航线 Java 平均占用由 2.02 升到 3.89 个逻辑核，采样中的待处理地形任务中位由 3 升到 337。该对越过阈值。正式中位值仍需其余有效配对。
 
 随后 256 档候选航线在第 36.891、55.854、58.592 秒出现三次最小化后恢复，第一次恢复约 10 毫秒后 Vulkan 返回 `VK_ERROR_OUT_OF_DATE_KHR`。原始日志留存，该趟不计入验收，运行器在下一启动前停止。最小化的起因待查。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json) · [操作系统窗口记录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-fps-256-new-3/window.csv)
