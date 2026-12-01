@@ -124,6 +124,10 @@ C 的同包实拍完成维度往返、第一与第三人称视角切换及 RR �
 
 标准 Gradle 构建、106 项 JUnit、382 项 CRC 和 3 项 OpenSpec 严格校验通过。JAR 为 21,490,787 字节，与 Gradle 输出逐字节一致。相对 `d577541`，ZIP 条目内容只有 `RtFrameStats.class` 改变。后续最终验收锁定此包，阶段包的性能、截图和存档结果继续按各自版本记录。[当前可安装 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-342a531.jar) · [标准构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-342a531.log)
 
+12 月 1 日，128 档首对均完整飞行 96 秒，记录 9,639 和 8,734 个帧间隔。`d97a729` → `342a531` 的 P95 为 10.8889 → 12.0665 ms（+10.81%），P99 为 11.5899 → 14.3479 ms（+23.80%），超过 50 ms 的帧均为零。16.7 ms 内为 99.647% → 99.428%，33.3 ms 内为 99.990% → 99.977%。整次进程的整卡峰值显存为 3,145 → 3,701 MiB。航线 GPU 利用率中位均为 100%，核心频率中位为 1,800 → 1,710 MHz、温度中位为 88.27 → 88.46 °C。候选航线 Java 平均占用由 2.02 升到 3.89 个逻辑核，采样中的待处理地形任务中位由 3 升到 337。该对越过阈值。正式中位值仍需其余有效配对。
+
+随后 256 档候选航线记录 3 次窗口恢复与 1 次失败呈现，原始日志留存，该趟不计入验收，运行器在下一启动前停止。256 基线和 48 首对仍待启动。[逐趟性能与原始路径](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-342a531-progress.json)
+
 ### 公开实现中的远景接管和面材质
 
 高楼第 1089→1090 帧的问题发生在实际发布网格的阶段。Voxy 上游把所需子节点和已返回结果分别记为掩码，遍历时向缺失子网格发出请求，满足范围条件时继续画父网格。Caustica 的对应验收是观察新网格已发布的那一帧，以及此前的原版或 Voxy 覆盖是否连续。离屏倒影和近地阴影还需要用同一份 RT 几何实拍。[Voxy 子节点就绪判断](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/java/me/cortex/voxy/client/core/rendering/hierachical/NodeChildRequest.java#L91-L93) · [Voxy 遍历与后备网格](https://github.com/MCRcortex/voxy/blob/a82a0ebee3d7f52871c54a11822d3d6acefb968e/src/main/resources/assets/voxy/shaders/lod/hierarchical/traversal_dev.comp#L134-L170)
