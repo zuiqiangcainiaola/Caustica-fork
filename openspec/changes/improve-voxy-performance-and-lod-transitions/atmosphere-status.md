@@ -1,5 +1,56 @@
 # 大气画面检查点 · 2026-12-01
 
+## 2026-12-02 性能计时期间暂停
+
+00:31（北京时间），D 已保存退出并释放 GPU。A 的短前台探针和通过后的单趟正式计时优先。大气组上一批三个客户端均已退出，原图、对照图、日志和三份测试存档已归档。A 本批明确退出前，大气组暂停客户端、编译、批量渲染和重算。退出后恢复离线工作，下一次实拍随总控排期。[D 的退出记录](rt-regression-status.md) · [C2 对照图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/end-sky-342a531-vs-a097df5.png)
+
+### 主世界首批接续操作
+
+GPU 顺序为 A 的当前短探针及正式批、D 的追加 RR 逆向窄岸、C/B 的追加高楼慢速，随后是大气组。以 C/B 保存退出且明确释放为本批入口。新批上限为 300,000,000 字节，启动前复核在途总量与 `game` 十进制 200 GB 上限。[A 的正式计时记录](formal-status.md) · [D 的逆岸接力](rt-regression-status.md) · [C/B 的高楼接力](voxy-regression-status.md)
+
+首选 `a097df5` 的主世界体积云开关对照。以已归档的 C2 小存档为只读源，独立工作副本固定 X/Z 为 `(1048.5, 1272.5)`，锁定晴天和主世界 6000。原版 26.2 主世界云高是 192.33 格，当前晴天低云从约 184.33 格至 230.33 格。计划在脚位 Y=96 从偏航 −180°、俯仰 −22° 拍仰视全景，在 Y=265 用相同 X/Z、偏航 −180°、俯仰 28° 拍上方俯视。另存 Y=96、偏航 90°、俯仰 −10° 的开阔视角。三个机位都在开、关两组复用。
+
+两组均锁定手动 EV 0、原生 1280×720、1 SPP、4 次反弹，关闭空气雾、体积光、景深与帧生成，云风速固定为 0，默认中等质量、两层、采样预算 24。只切换 `caustica.rt.planarClouds`，保存实测眼位、配置、原图、包哈希和退出凭据。根据同一区域对照确认云层覆盖和云上俯视，再核对原图的完整性。主世界空气雾、低太阳光柱和三项 GPU 帧耗另需各自场景；末地雾的读数只对应前一批末地机位。
+
+00:40:58，A 的 128 档候选已退出，计时批已交还 GPU。大气组随后复用 C2 启动器，完成两个仅就地校验的云配置。两组各有 6 张固定姿态截图安排，队列逐行相同，渲染参数只差体积云开关。待 C/B 退出后，在主工作区顺序执行下列两条命令，每趟完成存盘与退出后再接下一趟。输出目录为 `D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds`。[启动器](../../../build/atmosphere-c2-tools/run_c2.py) · [A 的计时与退出记录](formal-status.md)
+
+```powershell
+python -B build/atmosphere-c2-tools/run_c2.py a097df5-clouds-on
+python -B build/atmosphere-c2-tools/run_c2.py a097df5-clouds-off
+```
+
+末地纹理的静态核对留下两处待验证。着色器先用 `40/255` 乘原始纹理，再转线性 RGB，满白纹素在这一步的线性值约为 0.0212。RR 重建之后才经过手动曝光、AgX 和 SDR 8-bit 输出，暗部量化可能压低细节。末地纹理在每面 16 次重复，现有 RR 输入为 427×240，子像素细节也可能在重建中变平。后续用同一画面位置对比线性缓冲和 SDR，或用更高分辨率的原生对照确认主因。[天空纹理取样](../../../shaders/world/world.rmiss.slang#L352) · [RR 与显示顺序](../../../src/main/java/dev/comfyfluffy/caustica/rt/RtComposite.java#L1145) · [SDR 输出](../../../shaders/display/display.comp#L495)
+
+## 2026-12-02 C2 首批实机复拍
+
+**末地进出和天空类型切换通过。末地空气雾的远近差异可测。** 三趟均保存主世界、下界和末地后退出，最后一趟于北京时间 **00:23:27** 退出，GPU 已释放给接续批次。
+
+### 末地首帧、地平线、仰视与返回主世界
+
+- 两版分别从同一份关闭了采集的 C2 存档复制 94 个文件，合计 18,838,908 字节。各趟逐文件核对输入和原目录退出前后的 SHA-256。原脚位为 `(1048.5, 3, 1272.5)`，实拍眼位为 `(1048.5, 4.619999885559082, 1272.5)`，平视偏航 −180°、俯仰 0°。两版均实走 Vulkan RT、DLSS-RR 427×240 → 854×480，4 SPP、4 次反弹、手动 EV 0、视距 3、关闭云和帧生成。本批两个包同设 10 FPS 上限以限定截图体积。主世界用晴天并锁定 6000，冻结天气和时间变化。[存档文件收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/c2-frozen-world.json) · [同机位队列](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/queue.txt)
+- **进末地。** 两版都记录到加载图 `#0000` 和首张实际世界帧 `#0001`，首张末地世界帧的 RT 序号均为 86。旧版出现蓝天和灰白地平线，候选首帧已为暗紫色，停稳后没有灰白带。首帧上方选区平均 8-bit RGB 从约 (106.51, 142.39, 164.90) 变为 (16.00, 12.00, 21.04)，地平线选区从 (175.97, 183.96, 176.49) 变为 (16.00, 12.00, 20.09)。对照图两侧的 854×480 RGBA 像素与原图逐像素相同。[版本对照图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/end-sky-342a531-vs-a097df5.png) · [342a531 原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/342a531-fog-on/screenshots/dim-frame-01-0001.png) · [a097df5 原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/dim-frame-01-0001.png)
+- **停稳和仰视。** 在偏航 135°、俯仰 −15° 的斜向机位，以及偏航 −180°、俯仰 −75° 的仰视机位，候选仍显示暗紫色天空。手动 EV 0 下，天空纹理很淡，岛屿背光侧接近黑色。关闭空气雾后，平视天空的上方选区均值约为 (17, 13, 24)，该选区的亮度分布仍几乎平坦。纹理辨识度、全六面接缝与地表亮度待进一步验收。[平视停稳](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/a097df5-fog-on-end-steady.png) · [斜视](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/a097df5-fog-on-end-diagonal.png) · [仰视](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/a097df5-fog-on-end-up.png) · [关闭雾的平视原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-off/screenshots/a097df5-fog-off-end-steady.png)
+- **返回主世界。** 旧包 RT 294 和候选 RT 292 均为返回后的首张实际世界帧，同一上方选区的平均 RGB 为 (113.95, 147.02, 168.86) 和 (113.95, 147.02, 168.87)。候选停稳后仍为晴天蓝天。两个包进、出方向各保存 31 张连续原图。加载画面到首张世界帧的本次取样间隔为旧包 118.860 / 107.762 ms，候选 126.849 / 122.163 ms，使用截图探针和 10 FPS 上限。[旧版返回首帧](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/342a531-fog-on/screenshots/dim-frame-02-0001.png) · [候选返回首帧](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/dim-frame-02-0001.png) · [候选返回停稳](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/a097df5-fog-on-overworld-returned.png)
+
+### 末地空气雾
+
+用两块距视点约 16 和 41 格的海晶灯标记，从同一 C2 机位比较旧版开启空气雾、候选开启空气雾、候选关闭空气雾各两张停稳原图。截图左上角为坐标原点，近面板取 `(343, 198)–(414, 268)`，远面板取 `(440, 210)–(511, 265)`，右和下边界不含。对两张图的 RGB8 加权亮度分别取均值。
+
+- 旧版开启雾时近、远亮度为 **227.88 和 229.63**，候选开启雾时为 **179.57 和 188.74**。版本间同时改变了末地的日月直射和天空照明。
+- 同一候选关闭雾时近、远亮度为 **180.26 和 190.47**。候选开启雾后分别下降 **0.69 和 1.73 / 255**。两张独立截图均为远标记降幅较大。[旧版开雾](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/342a531-fog-on/screenshots/342a531-fog-on-end-fog-a.png) · [候选开雾](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/screenshots/a097df5-fog-on-end-fog-a.png) · [候选关雾](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-off/screenshots/a097df5-fog-off-end-fog-a.png)
+
+### 包、存盘与容量
+
+- `D:/biancheng/game/Caustica-test-outputs/integration/caustica-342a531.jar` 的 SHA-256 为 `49b0db6ce93a3b9eb68d6c7793a2a4ea9224ee5cba983ff87808c6692fbb93a8`。`D:/biancheng/game/Caustica-test-outputs/integration/caustica-a097df5.jar` 的 SHA-256 为 `8df32b9357403200ab0f396fb860a77552f026379cbf4e05aa48e8cf0ce0bfec`。每趟实际安装包的启动和退出校验一致，归档 C2 实例保留原包、原存档和原图。[旧版开雾收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/342a531-fog-on/result.json) · [候选开雾收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/result.json) · [候选关雾收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-off/result.json)
+- 旧版开雾于 00:22:14 保存、00:22:16 退出，候选开雾于 00:20:58 保存、00:20:59 退出，候选关雾于 00:23:25 保存、00:23:27 退出。三个 JVM 的退出码均为 0，142 张原 PNG 全部通过完整性和尺寸检查。运行前 game 目录用量为 193,296,065,759 字节，在途预留合计 3.95 GB，包含本批 400 MB。本批产物约 240.41 MB。[旧版客户端日志](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/342a531-fog-on/client.stdout.log) · [候选开雾日志](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-on/client.stdout.log) · [候选关雾日志](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/a097df5-fog-off/client.stdout.log)
+
+### 主世界体积效果待验
+
+- **体积云。** 还缺晴雨天气、穿层与云顶视角、地物遮挡、云边缘和移动停稳的同机位对照及 GPU 耗时。
+- **体积雾。** 本轮测了末地介质和回主世界后的晴天外观。主世界近远遮挡、日夜、晴雨雷和水下切换的实拍组及 GPU 耗时待测。
+- **体积光。** 低太阳的有遮挡、无遮挡、封缝及移动场景待测，需记录光柱稳定性和 GPU 耗时。
+- **末地后续。** 待测主岛地表、原生 1080p、天空纹理辨识度、六面连续性、反射与折射、闪光事件和资源包重载。
+
 ## 2026-12-02 正式安装候选 a097df5
 
 **可独立安装的 Windows x64 Fabric 客户端模组包**位于 `D:/biancheng/game/Caustica-test-outputs/integration/caustica-a097df5.jar`，21,499,756 字节，SHA-256 为 `8df32b9357403200ab0f396fb860a77552f026379cbf4e05aa48e8cf0ce0bfec`。包内声明 Caustica 0.5、Minecraft 26.2、Java ≥25 和 Fabric Loader ≥0.19.3，依赖 Fabric API。一次只装一个 Caustica 版本。[下载候选 JAR](D:/biancheng/game/Caustica-test-outputs/integration/caustica-a097df5.jar) · [正式构建日志](D:/biancheng/game/Caustica-test-outputs/integration/build-a097df5.log)
@@ -9,7 +60,7 @@
 - **JAR 完整性。** 全量解压 CRC 校验 382/382 通过，含 358 个文件和 24 个目录，条目名唯一。包内有 22 个 SPIR-V 模块、3 个 Windows 原生 DLL、Fabric 元数据声明的 2 个嵌套依赖 JAR。中英文资源与提交内容一致。旧 `caustica-342a531.jar` 校验仍为 `49b0db6ce93a3b9eb68d6c7793a2a4ea9224ee5cba983ff87808c6692fbb93a8`。
 - **包内变化。** 相对 `342a531` 增大 8,969 字节，条目名无增删，15 个条目内容有变化。两份语言资源为 `en_us`、`zh_cn`；五个类为 `RtComposite`、其三个嵌套类 `CelestialUv`、`PushSlot`、`SkyPush` 以及 `RtPipeline`；八个 SPIR-V 为 `shadow.rmiss`、`world.rahit`、`world.rchit`、`world.rgen`、`world.rmiss`、`world_guide.rmiss`、`world_primary.rgen`、`world_ser.rgen`。着色器源码差异集中于 `world_common.slang`、`world.rgen.slang` 和 `world.rmiss.slang`；各模块按字节统计，未据此推断帧耗。
 - **OpenSpec。** `openspec validate --all --strict --no-interactive` 为 3/3 通过，包括本变更、`voxy-distant-terrain` 和 `vulkan-pipeline-construction`。
-- **容量与交班。** 正式预检计入隐藏文件和 Git 对象，跳过重解析点，193,170,525,694 字节已用，余 6,829,474,306；包括本批 1.2 GB 在内的 5.8 GB 预留可容纳。构建后复核为 193,191,902,223 字节，余 6,808,097,777，两次扫描错误均为 0。全目录净增 21,376,529 字节，包含同时进行的其它工作。编译 CPU 已交还；候选待总控放行 GPU 后按下列机位做末地、体积云、雾和光的实机对照。
+- **容量与交班。** 正式预检计入隐藏文件和 Git 对象，跳过重解析点，193,170,525,694 字节已用，余 6,829,474,306。包括构建批 1.2 GB 在内的 5.8 GB 预留可容纳。构建后复核为 193,191,902,223 字节，余 6,808,097,777，两次扫描错误均为 0。全目录净增 21,376,529 字节，包含同时进行的其它工作。编译 CPU 已交还，随后完成上文的末地首批复拍。
 
 ## 2026-12-01 源码与轻量验证
 

@@ -1,13 +1,37 @@
 # 342a531 实机回归状态与东岸 64 帧采样交接
 
-## 12 月 2 日 C 诊断修复与计帧交接
+## a097df5 高楼慢速复拍接手点
 
-主会话已授权按 **A 256 档七圈 → 大气末地首批 → C 修正 ROI → D 短程** 接续。等待期间的接手点在这里。A 的本轮客户端、测帧退出后，C 恢复 CPU 自检、编译和 JAR 校验。收到大气组末地首批退出的证据后，C 复用 `shore-native`，以 600,000,000 字节预算采集唯一一组修正的 64 帧。存盘并确认客户端退出后交还 GPU，随后完成离线复算。
+GPU 顺序为 A 当前批次 → D 追加的 RR 窄岸逆向短线 → B 高楼慢速。D 已通过的无 Voxy 旧内 4° 机位属于前一批。待追加短线明确退出，B 用普通 `a097df5`、独立实例和 D 的累计编号原帧预算探针，先拍近端接管与 L1/L2 的双向慢速和固定停稳。批次上限 350,000,000 字节。当前仅做轻量路线、状态和预算核对。
 
-**修正已写入 C 的 `codex/voxy-native-roi-diagnostic` 工作树，等待离线验证。** A 即将进行 256 档 672 秒正式基线，总控已暂停编译、图像复算、编码、批量磁盘读写和客户端。GPU 由总控调度。
+B 找到一个没有旧实拍产物的预置岛屿目录。开跑前逐项核对该副本的 814 个冻结成员、产品 JAR、原帧探针和启动路径。编号 PNG 跨路线共用 215,000,000 字节硬限额。录制时限制到 20 FPS，路线仍为约 4 格/秒。先走不写原帧的往返来定位两处实际发布，再按各方向开窄窗口，并在每处前、中、后停约 6 秒留原图。参与本次判读的窗口、轨迹和截图均使用本版本名称。[复拍入口](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/run_tower.py)
+
+## B6 混合前输入追踪
+
+D 已完成短程并交还 GPU。A 的短前台探针及通过后的单趟计时优先。当前只进行轻量源码追踪与交接记录，客户端、编译、批量渲染和复算暂停。待 A 本批确认退出，再运行 CPU 定向复核。现有 64 帧是原生固定机位诊断。B 的慢速穿越、小幅移动、停稳和 RR，以及最终候选 C1–C5 继续排队。
+
+- `342a531` 原生同尺寸下，RR 与相机 jitter 均关闭，`rrOutput` 由光追颜色做 1:1 blit。Pass A 先写相机介质前缀并入队路径，同时输出首击导引。Pass B 从同一队列复查命中和续射，写入 `prefixRadiance + frameRadiance / spp`。捕获的颜色位于这个求和之后。[调度与 blit](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/src/main/java/dev/comfyfluffy/caustica/rt/RtComposite.java:1126) · [Pass A](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world_primary.rgen.slang:277) · [Pass B](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world.rgen.slang:427)
+- 光追里仍有每帧变化的输入。Pass A 的四段体积光影子采样使用帧号。Pass B 使用逐帧种子采样太阳软阴影、方块光 RIS、BSDF 续射和路径终止。配置开启空气雾和体积光，关闭云与水波，固定晴天正午。静止墙面选区主面法线为 +X，正午太阳中心的 X 分量为零。下一次 CPU 核对会用捕获的投影和材质导引，估算相机体积光及墙面首击太阳直射的变化上界，先检验它们能否解释实测 0.273560 的变化。现有数据没有分项颜色，尚无法在 RIS 与后续路径之间归因。[体积光采样](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/air_volume.slang:101) · [Pass B 表面光照与续射](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world.rgen.slang:299)
+
+## 12 月 2 日修正后的实机与复算结果
+
+**树冠与墙面均命中目标。停稳时的亮度波动已出现在光追 HDR 输入中，原生时域混合将两区的平均变化压低约八成。** 两块各 8×8 的区域覆盖 RT **1097–1160**，64 帧连续，眼位、朝向、投影和视图旋转恒定。每块 4,096 个像素帧均通过 FP16 写回复算，历史在全部帧可用。深度、运动向量、反照率以及法线与粗糙度在时间上均保持稳定，复算未出现历史失效、深度拒绝或重投影越界。[复算 JSON](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/native-temporal-roi-png-v2/replay-result.json) · [帧清单](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/native-temporal-roi-png-v2/frames.json) · [原始读回](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/native-temporal-roi-png-v2/frames.bin)
+
+- **坐标。** 树冠的 Vulkan 原点 `(1196,950)` 对应 PNG `(1196,122)`，墙面 `(924,677)` 对应 PNG `(924,395)`。按手动 EV 0 复现实际 AgX，再反转局部行序。与六张正式原图均值相比，两区 RGB 平均绝对误差为 2.32、8.35 /255，原先误采的水域位置为 51.01、73.71 /255。树冠若沿用 GPU 行序，误差为 57.92 /255，可清楚区分上下。墙面单块颜色的方向判别较弱，采用同一转换与位置反投影来核验。新定位图在 00:26:14 同一眼位和日照采集。[本趟定位原图](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/screenshots/roi-png-v2-anchor.png) · [上下非对称自检](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/coordinate-selfcheck.log)
+- **树冠。** 25 个天空像素的输入和写回均无变化。其余 39 个有表面命中的像素提供 2,457 对相邻样本，线性 RGB 平均绝对变化从 0.041582 降到 0.007360，下降 82.3%。全区为 0.025339 → 0.004485，368 个像素帧发生历史夹取。
+- **墙面。** 49 个像素均命中世界 X=−27517 平面，法线为 +X。该平面 3,087 对相邻样本的线性 RGB 平均绝对变化从 0.273560 降到 0.049814，下降 81.8%。8×8 全区还覆盖其他面向。全区为 0.286481 → 0.052037，870 个像素帧发生历史夹取。这两处固定选区的证据将波动定位到时域混合前，尚缺对具体光线路径的拆分。B6 的普通包 RR 同位和动态往返仍待验。
+- **交班与预算。** 大气组末地首批最后一个客户端于 00:23:27 关闭。C 复用既有实例，Flight 的 164 条完整行全部匹配 #881 的眼位、朝向和 12 个逐格发布值，触发前连续核对 12 行。00:26:13 写出读回，00:26:17 保存全部维度，00:26:18 关闭 Voxy，JVM 退出码为 0。**GPU 于 00:26:19 交还，D 可接续。** 启动前游戏目录为 193,981,624,675 字节，距 200 GB 上限余 6,018,375,325 字节。在线批的诊断根目录净增 **14,578,210 字节**，运行轮询峰值 **36,062,641 字节**，预算为 600,000,000 字节。既有实例已恢复原安装 JAR，两次诊断的原始数据分别保存在各自目录。[启动与预算收据](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/capture-run.json) · [实际存盘日志](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/roi-png-v2.stdout.log) · [逐格轨迹](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/shore-native/roi-png-v2-hold.tsv)
+
+## 12 月 2 日 C 诊断打包与执行交接
+
+主会话安排的顺序为 **A 256 档七圈 → 大气末地首批 → C 修正 ROI → D 短程**。本组以 A 的客户端和测帧退出作为离线工作的起点，以大气组实机退出作为在线采样的起点。
+
+A 计帧期间已保存三个脚本。坐标自检直接读取打包的两块区域定义，按不对称像素编码检查每个采样点和首尾行。A 正常存盘、客户端与测帧退出后，第一条 CPU 命令为 `python -B build.py`，在诊断包目录执行。[打包入口](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/build.py) · [单次采样入口](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/run_capture.py) · [离线复算入口](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/analyze_capture.py)
+
+**修正版已通过离线验证。** A 第 33 趟于 00:18:55 保存全部维度，00:18:56 关闭 Voxy。A 组确认本趟客户端和测帧退出后，C 用 JDK 25.0.2 编译局部读回。最终 `caustica-342a531-roi-png-v2.jar` 为 21,496,011 字节，SHA-256 为 `f1e8966f1a4a3f50518de6ba15a14665f7666ecdd43a74afaaa27ad294bb78a4`。普通包与诊断包的 382、387 项 ZIP CRC 均通过，22 个 SPIR-V 逐字节一致。与首版诊断包的差异均在五个局部读回类中。[A 七圈记录](formal-status.md) · [修正版 JAR](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/caustica-342a531-roi-png-v2.jar) · [打包核验](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/package.json)
 
 - `RtNativeTemporalCapture` 从 PNG 顶边和区域高度计算 GPU 顶边，树冠为 950、墙面为 677，再按各平面的 halo 外扩。schema 2 同时记录 GPU 坐标与目标 PNG 顶边，使用独立输出目录 `native-temporal-roi-png-v2`；复算器可读取原 schema 1 与修正版。新增 CPU 自检源码，用每行每列均不同的像素编码核对两区的 0、1、4 像素 halo 与上下边界。[读回实现](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/src/main/java/dev/comfyfluffy/caustica/rt/RtNativeTemporalCapture.java) · [定位自检](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/tools/voxy-performance/NativeTemporalRoiCheck.java)
-- **总控恢复离线验证后的第一步**是编译这组诊断类，运行非对称自检，生成具名修正版 JAR，逐项核对 ZIP CRC 和普通锁包的 22 个 SPIR-V。当前修正包尚未生成，自检尚未运行。下一次获分配 GPU 后，以原 #881 的逐格归属为依据重采，再用 PNG 对齐确认树冠与墙面后解释闪动。原 64 帧与复算 JSON 已原位保留。
+- 自检用编译产物和最终 JAR 各运行一次，验证 840 个非对称像素位置，覆盖两区的 0、1、4 像素 halo。旧 schema 1 读回也已在更新后的复算器上验证。`run_capture.py` 临时装入修正包，以原 #881 的逐格归属验收机位，触发一次 64 帧请求，另保存一张同会话定位 PNG。脚本在正常退出后恢复实例原 JAR，采样目录供 `analyze_capture.py` 复算。[逐行自检日志](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/coordinate-selfcheck.log)
 - 本组继续负责 B 动态复拍、最终候选的 C1–C5 复验。下文 C1–C5 已通过指普通 `342a531`。D1/D2 的后续实机由 D 专组执行。
 
 ## 12 月 1 日在线结果（12 月 2 日完成离线复核）
