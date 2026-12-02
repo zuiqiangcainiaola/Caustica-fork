@@ -1,10 +1,20 @@
 # 大气画面检查点 · 2026-12-01
 
+## 2026-12-02 主世界体积云首批实拍
+
+**晴天固定机位开关对照通过。** `a097df5` 开启体积云后，两个仰视机位出现有缺口的低云底，云上俯视时有大片云面遮住红塔和平台。关闭后，两处仰视恢复开阔天空，俯视可见塔和平台。对照图四幅图的 1280×720 RGBA 像素均与对应原图一致。[云底和云顶开关对照图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/clouds-on-off-a097df5.png)
+
+- **机位与配置。** 两趟分别复制同一份 C2 冻结存档的 94 个文件。实际眼位 X/Z 均为 `(1048.5, 1272.5)`。两处仰视眼高 97.62，偏航 / 俯仰分别为 −180° / −22°、90° / −10°。俯视眼高 266.62，偏航 / 俯仰为 −180° / 28°。两组的六次实际相机姿态逐项一致。两趟均验证了原生 Vulkan RT 1280×720、晴天和主世界时间锁 6000、手动 EV 0。使用 1 SPP、4 次反弹、10 FPS 截图上限。两份队列、配置文件和正式包哈希一致，渲染参数只切换 `caustica.rt.planarClouds`。[开云收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-on/result.json) · [关云收据](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-off/result.json)
+- **画面差异。** 每组每机位取两张停稳图并对 RGB8 取均值。向北仰视、向西仰视、向北俯视的全图平均绝对差分别为 **12.079、8.993、33.338 / 255**。对应有 **59.96%、44.71%、66.25%** 的像素达到每通道平均绝对差 12 / 255。开云和关云组各自两张重复图的全图平均差均低于 0.08 / 255。[仰视开云原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-on/screenshots/a097df5-clouds-on-under-north-a.png) · [仰视关云原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-off/screenshots/a097df5-clouds-off-under-north-a.png) · [俯视开云原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-on/screenshots/a097df5-clouds-on-above-north-a.png) · [俯视关云原图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-off/screenshots/a097df5-clouds-off-above-north-a.png)
+- **存盘与交班。** C/B 完成存盘并明确释放后启动本批。开云于 01:00:17 保存全部维度、01:00:19 退出。关云于 01:01:10 保存全部维度、01:01:12 退出。两趟退出码均为 0，12 张原 PNG 的完整性和尺寸检查通过，原存档的 94 个文件哈希复核一致。启动前目录用量为 195,780,984,452 字节，合计预留 650,000,000 字节。测试输出含对照图共 **146,694,543 字节**，低于 300 MB。GPU 已于北京时间 **01:01:12** 交还。[开云日志](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-on/client.stdout.log) · [关云日志](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds/a097df5-clouds-off/client.stdout.log)
+
+体积云剩余晴雨与雷暴、穿云、动态稳定性、独立云影和 GPU 帧耗。主世界空气雾与低太阳光柱仍待各自场景。末地空气雾读数对应末地固定机位。
+
 ## 2026-12-02 性能计时期间暂停
 
 00:31（北京时间），D 已保存退出并释放 GPU。A 的短前台探针和通过后的单趟正式计时优先。大气组上一批三个客户端均已退出，原图、对照图、日志和三份测试存档已归档。A 本批明确退出前，大气组暂停客户端、编译、批量渲染和重算。退出后恢复离线工作，下一次实拍随总控排期。[D 的退出记录](rt-regression-status.md) · [C2 对照图](D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-c2/end-sky-342a531-vs-a097df5.png)
 
-### 主世界首批接续操作
+### 主世界首批复现
 
 GPU 顺序为 A 的当前短探针及正式批、D 的追加 RR 逆向窄岸、C/B 的追加高楼慢速，随后是大气组。以 C/B 保存退出且明确释放为本批入口。新批上限为 300,000,000 字节，启动前复核在途总量与 `game` 十进制 200 GB 上限。[A 的正式计时记录](formal-status.md) · [D 的逆岸接力](rt-regression-status.md) · [C/B 的高楼接力](voxy-regression-status.md)
 
@@ -12,7 +22,7 @@ GPU 顺序为 A 的当前短探针及正式批、D 的追加 RR 逆向窄岸、C
 
 两组均锁定手动 EV 0、原生 1280×720、1 SPP、4 次反弹，关闭空气雾、体积光、景深与帧生成，云风速固定为 0，默认中等质量、两层、采样预算 24。只切换 `caustica.rt.planarClouds`，保存实测眼位、配置、原图、包哈希和退出凭据。根据同一区域对照确认云层覆盖和云上俯视，再核对原图的完整性。主世界空气雾、低太阳光柱和三项 GPU 帧耗另需各自场景；末地雾的读数只对应前一批末地机位。
 
-00:40:58，A 的 128 档候选已退出，计时批已交还 GPU。大气组随后复用 C2 启动器，完成两个仅就地校验的云配置。两组各有 6 张固定姿态截图安排，队列逐行相同，渲染参数只差体积云开关。待 C/B 退出后，在主工作区顺序执行下列两条命令，每趟完成存盘与退出后再接下一趟。输出目录为 `D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds`。[启动器](../../../build/atmosphere-c2-tools/run_c2.py) · [A 的计时与退出记录](formal-status.md)
+00:40:58，A 的 128 档候选已退出，计时批已交还 GPU。大气组随后复用 C2 启动器核对两份队列。C/B 报告退出后，本批在主工作区顺序执行下列两条命令。产物位于 `D:/biancheng/game/Caustica-test-outputs/atmosphere-a097df5-overworld-clouds`。各趟使用独立名称保护已有存档和截图。[启动器](../../../build/atmosphere-c2-tools/run_c2.py) · [A 的计时与退出记录](formal-status.md)
 
 ```powershell
 python -B build/atmosphere-c2-tools/run_c2.py a097df5-clouds-on
@@ -46,7 +56,7 @@ python -B build/atmosphere-c2-tools/run_c2.py a097df5-clouds-off
 
 ### 主世界体积效果待验
 
-- **体积云。** 还缺晴雨天气、穿层与云顶视角、地物遮挡、云边缘和移动停稳的同机位对照及 GPU 耗时。
+- **体积云。** 末地批结束后，已追加本页首段的晴天云下仰视与云上遮挡实拍。雨雷天气、穿层、动态云边缘、云影和 GPU 耗时待测。
 - **体积雾。** 本轮测了末地介质和回主世界后的晴天外观。主世界近远遮挡、日夜、晴雨雷和水下切换的实拍组及 GPU 耗时待测。
 - **体积光。** 低太阳的有遮挡、无遮挡、封缝及移动场景待测，需记录光柱稳定性和 GPU 耗时。
 - **末地后续。** 待测主岛地表、原生 1080p、天空纹理辨识度、六面连续性、反射与折射、闪光事件和资源包重载。

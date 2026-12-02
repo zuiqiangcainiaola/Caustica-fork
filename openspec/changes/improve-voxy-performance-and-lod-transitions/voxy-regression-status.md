@@ -1,17 +1,30 @@
-# 342a531 实机回归状态与东岸 64 帧采样交接
+# Voxy 实机回归与东岸闪烁诊断
+
+## a097df5 高楼慢速实拍结果
+
+**近端原版与 Voxy 双向通过本批原生实拍。L1/L2 去程和固定停稳有相邻原图，回程仍缺切换后的原帧。** 三趟均正常存盘，最后一趟于北京时间 **00:57:05** 关闭 Voxy，GPU 已交还。
+
+- **近端原版与 Voxy 细网格。** 固定观测点 `(-27656,152,36316)`，晴天锁定时间 6000，实际眼位 X=−27680.5、Y=123.62，名义速度 4 格/秒。20 FPS 去程 #210→211 原版接到 Voxy 细网格，回程 #462→463 恢复原版，两边各有四帧连续原图。高楼主体轮廓、成排窗列和白色阳台保持可辨。Z=36443.28、36447.77、36452.26 三处各停约 6 秒，每处三帧。第一、二处为原版，第三处为细网格。[去程切前](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d97a729-terrain-rr/screenshots/b-a097df5-native-native-move-000210.png) · [去程切后](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d97a729-terrain-rr/screenshots/b-a097df5-native-native-move-000211.png) · [首趟实拍与停点](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/run.json)
+- **L1/L2。** 10 FPS 去程 #157→158 的实际发布混合权重由 117 升到 177，两边各四帧连续原图。楼体外轮廓与成排窗列接续，局部窗格仍有粗化。三个停点 Z=36491.49、36505.96、36520.44，稳定权重为 69、129、177。仅记录归属的完整往返在回程 Z≈36495.49 记录到发布 147→87。两次补拍的累计编号原帧限额均在回程切换前触发，第三趟最后原帧的权重为 147。后续直接针对 Z≈36495.49 的已确认回程切点，给至少六张连续编号截图预留在途空间。[去程切前](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d97a729-terrain-rr/screenshots/b-a097df5-native-macro-r2-move-000157.png) · [去程切后](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a1-d97a729-terrain-rr/screenshots/b-a097df5-native-macro-r2-move-000158.png) · [停点与 147→87 轨迹](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/macro-r2.json) · [回程原帧预算收据](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/macro-back-r3.json)
+- **输入与容量。** 普通 `a097df5` SHA-256 `8df32b9357403200ab0f396fb860a77552f026379cbf4e05aa48e8cf0ce0bfec`。D 的累计预算探针 SHA-256 `7fe16225f6c91db30e4f3daad2e929f831d8fb4bcedd5c27afc4957aef8941b3`。独立实例的 814 个冻结文件逐项 CRC 一致。三趟实机均为原生 1920×1080、1 SPP、4 反弹、手动 EV 0、原版 8 与 Voxy 128。88 张编号原图全部通过文件尾、尺寸及字节数核验，共 **227,547,223 字节**。实例和本批证据净增 **295,926,533 字节**，低于 350,000,000 字节。前两趟于 00:50:44、00:54:38 关闭 Voxy，最后一趟于 00:57:04 保存全部维度，00:57:05 关闭 Voxy，三个客户端进程均已退出。[原帧对照图](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/tower-near-l12-comparison.jpg) · [容量账本](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/evidence-index.json) · [最后存盘日志](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/client-macro-back-r3.log)
+- **待验范围。** B 仍需原生 L1/L2 回程原帧、细网格与宏网格动图、远端 L2/L3 与 L3/L4、小幅移动及 RR 全套。E 的 256 档停稳、红桥和远景轮廓按现有路线排队。东岸 64 帧与数值上界适用于普通 `342a531` 的原生固定机位。最终普通包的 C1–C5 待复验。
 
 ## a097df5 高楼慢速复拍接手点
 
-GPU 顺序为 A 当前批次 → D 追加的 RR 窄岸逆向短线 → B 高楼慢速。D 已通过的无 Voxy 旧内 4° 机位属于前一批。待追加短线明确退出，B 用普通 `a097df5`、独立实例和 D 的累计编号原帧预算探针，先拍近端接管与 L1/L2 的双向慢速和固定停稳。批次上限 350,000,000 字节。当前仅做轻量路线、状态和预算核对。
+GPU 顺序为 A 当前批次 → D 追加的 RR 窄岸逆向短线 → B 高楼慢速。D 已通过的无 Voxy 旧内 4° 机位属于前一批。追加短线退出后，B 使用普通 `a097df5`、独立实例和 D 的累计编号原帧预算探针，测试上限为 350,000,000 字节。实际执行见上节。
 
 B 找到一个没有旧实拍产物的预置岛屿目录。开跑前逐项核对该副本的 814 个冻结成员、产品 JAR、原帧探针和启动路径。编号 PNG 跨路线共用 215,000,000 字节硬限额。录制时限制到 20 FPS，路线仍为约 4 格/秒。先走不写原帧的往返来定位两处实际发布，再按各方向开窄窗口，并在每处前、中、后停约 6 秒留原图。参与本次判读的窗口、轨迹和截图均使用本版本名称。[复拍入口](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/run_tower.py)
 
+A 的 128 档首对已存盘结束，D 追加的 RR 窄岸去回程已确认双向发布与相邻原帧，00:43:56 存盘。B 已在全量校验通过的独立实例启动。启动前游戏目录为 195,485,076,212 字节，距 200 GB 总上限余 4,514,923,788 字节。[D 追加短线](rt-regression-status.md) · [B 实装输入核对](/D:/biancheng/game/Caustica-test-outputs/voxy-visuals-b/a097df5-near-native-350mb/preflight.json)
+
 ## B6 混合前输入追踪
 
-D 已完成短程并交还 GPU。A 的短前台探针及通过后的单趟计时优先。当前只进行轻量源码追踪与交接记录，客户端、编译、批量渲染和复算暂停。待 A 本批确认退出，再运行 CPU 定向复核。现有 64 帧是原生固定机位诊断。B 的慢速穿越、小幅移动、停稳和 RR，以及最终候选 C1–C5 继续排队。
+源码追踪在 A 的短前台探针和 128 档首对期间进行。A 确认客户端、测帧和运行器退出后，完成以下 CPU 定向复核。现有 64 帧覆盖原生固定机位。B 的动态与 RR，以及最终候选的 C1–C5 按下文状态排队。
 
 - `342a531` 原生同尺寸下，RR 与相机 jitter 均关闭，`rrOutput` 由光追颜色做 1:1 blit。Pass A 先写相机介质前缀并入队路径，同时输出首击导引。Pass B 从同一队列复查命中和续射，写入 `prefixRadiance + frameRadiance / spp`。捕获的颜色位于这个求和之后。[调度与 blit](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/src/main/java/dev/comfyfluffy/caustica/rt/RtComposite.java:1126) · [Pass A](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world_primary.rgen.slang:277) · [Pass B](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world.rgen.slang:427)
-- 光追里仍有每帧变化的输入。Pass A 的四段体积光影子采样使用帧号。Pass B 使用逐帧种子采样太阳软阴影、方块光 RIS、BSDF 续射和路径终止。配置开启空气雾和体积光，关闭云与水波，固定晴天正午。静止墙面选区主面法线为 +X，正午太阳中心的 X 分量为零。下一次 CPU 核对会用捕获的投影和材质导引，估算相机体积光及墙面首击太阳直射的变化上界，先检验它们能否解释实测 0.273560 的变化。现有数据没有分项颜色，尚无法在 RIS 与后续路径之间归因。[体积光采样](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/air_volume.slang:101) · [Pass B 表面光照与续射](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world.rgen.slang:299)
+- 光追里仍有每帧变化的输入。Pass A 的四段体积光影子采样使用帧号。Pass B 使用逐帧种子采样太阳软阴影、方块光 RIS、BSDF 续射和路径终止。配置开启空气雾和体积光，关闭云与水波，固定晴天正午。静止墙面选区主面法线为 +X，正午太阳中心的 X 分量为零。[体积光采样](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/air_volume.slang:101) · [Pass B 表面光照与续射](/D:/biancheng/game/Caustica-test-outputs/worktrees/C/shaders/world/world.rgen.slang:299)
+- **复算把墙面主要波动缩小到 Pass B 的其他光照贡献。** 49 个主面像素的反投影落在 X=−27517。对应冻结方块 `(-27518,78,36320)` 的 L0–L4 都是雪块，本趟使用原版材质。按固定正午参数、读回反照率与粗糙度，给相机体积光、首击太阳 BRDF 和首击背光散射合计预留约 **0.116579** 的线性 RGB 帧间变化，再加 0.003906 的 FP16 舍入裕量，合计上界 **0.120486**。实测平均为 **0.273560**，按这些输入推导其余贡献的平均绝对变化至少为 **0.153074**。单通道最大变化为 6.541489。现有证据把高波动缩小到方块光 RIS 或续射所带回的光照，具体贡献仍缺同帧分项。树缘当前只定位到光追合成输出。[数值与冻结页](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/wall-input-bounds.json) · [可复算入口](/D:/biancheng/game/Caustica-test-outputs/native-temporal-roi-342a531/png-v2-package/trace_input_bounds.py)
+- **最小对照验证口径。** 同一机位再读取 Pass A 写入的前缀和 Pass B 首击的 RIS、后续路径各自的线性 HDR，和最终 `rrOutput` 沿同一帧号核对。保持 1 SPP、原生、固定眼位和同一光照条件，先验证各项相加能复现正式颜色，再检查逐项变化。档位开关会改变路径与随机数消耗，同帧分项保留了既有采样条件。当前尚无单项缺陷被实测锁定。
 
 ## 12 月 2 日修正后的实机与复算结果
 
@@ -59,7 +72,7 @@ A 计帧期间已保存三个脚本。坐标自检直接读取打包的两块区
 ## 普通 342a531 的验收状态
 
 - **B1/B2/B5 高楼，部分完成。** 原生 1080p 常速往返 88.158 秒，1,353 张原图对应成片 1,353 帧。已核实片长收据、成片字节数和起点、折返、返回的原 PNG 均在。原版接管和 L1/L2、L2/L3、L3/L4 已定位双向发布；部分去程的最近 PNG 跨过发布帧，回程有严格相邻原图。两模式各四处 4 格/秒慢速双向、小幅移动及前中后停稳，同包 RR 常速，近中远同画面与实际视距完整配对仍待验。高楼后续用 `tower-edge-0/192/384/768`，按各模式真实发布定窗；慢速 raw 仍缺在途写盘硬上限。[路线、实际帧号、分批预算](evidence/visuals/342a531-tower-video.md)
-- **B6 东岸停稳未通过。** 普通包原生有上述六帧对照；诊断包 64 帧同帧读回尚未执行。普通包 RR 同位静止与短程往返仍待验。
+- **B6 东岸停稳未通过。** 普通 `342a531` 有上述原生六帧对照。修正探针的 64 帧和 Pass B 输入定位见上文。普通包 RR 同位静止与短程往返仍待验。
 - **D1 原生已拍，RR 待验。** 近墙开阔→遮挡→返回，东岸正视、斜视、窄岸近端，以及沿岸南北 8 处、窄岸四格 30 处归属变化的保留原帧均有记录，已查到五条实拍成片。停稳闪动单列在 B6。**D2 部分通过。** 旧上限内外 39° 离屏倒影、20 区块负对照、固定低太阳投影和移动 L2→L3 暗带有原生证据。缺楼段自身移动 L3/L2 交接、最深低头区逐窗连续性、投影逆向 L3→L2、无模组旧内精确 4° 和 RR。[岸线、倒影、阴影的逐场原图与轨迹](/D:/biancheng/game/Caustica-test-outputs/2026-11-26/7cf3/build/voxy-rt-d/342a531-full/native-review/native-regression.md)
 - **E1/E2 冻结页已核，远景实机验收未齐。** 本轮从已迁移的 `expanded.bin/idmap.bin` 重跑 `frozen_face.py` 和 `frozen_shape.py`。高楼 +Z 面仍读出白/灰/黑混凝土与黑色染色玻璃板；屋顶与山尖的 L0/L2/L4 占据顶分别为 (188,188,192)、(130,132,144)。逐瓦片 CSV 中，轮廓修订前后相对冻结 L0 西侧投影的相异格数为屋顶 455→103、山脊 254→14、红桥 910→656、高楼 L2 400→148、L3 592→224。B 尚需用普通候选在 256 观察点停稳、红桥和高楼两侧实拍，A 的三档覆盖与性能及 D 剩余交界也待核。所有权距离和水面顶点两种单着色器变体只供性能诊断。[材质探针](evidence/distant-surfaces/result.md) · [轮廓、计数与实机机位](evidence/distant-surfaces/shape.md)
 - **C1–C5 全部通过普通包实机。** C1 新档建双塔、拆黄塔、全新 JVM 恢复单红塔，冷启日志有两处磁盘页。C2 关采集后旧红塔保留；未录区到访前、加载中和卸载后三次均无该点 L0/L2 页，库仍为 612/44，往返维度有首张世界帧。C3 无 Voxy/Sodium 仍有 Vulkan RT 与近水，日志确认 854×480 RT 输出接管。C4 相同玻璃板在视距 3 为 `voxy-fine`、视距 8 为 `native`，已对照两份 owner 日志。C5 晴雨、放置与拆除萤石时 RT 统计有效；本轮核对原始 CSV 和 client.log 的 SHA-256，均与 C5 收据相符。这些固定场景各有独立证据，C4 的 RR 静帧只覆盖该立面。[C1–C4 实机记录](evidence/compat-342a531/result.md) · [C5 帧统计](evidence/compat-stats-342a531/result.md)

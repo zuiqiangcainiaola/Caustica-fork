@@ -1,12 +1,12 @@
 # A 组正式性能与加载 · 2026-12-02
 
-## 当前时段
+## 最新实测与 GPU 交接
 
 **第二时段已结束，GPU 已交还，D 可接续。128 档首对有效，P95 与 P99 均未达到阈值。** 基线 → a097df5 的 P95 为 9.9268 → 10.4925 ms（+5.70%），P99 为 10.6139 → 12.2013 ms（+14.96%）。全进程整卡峰值 3,622 → 3,819 MiB。两趟均无超过 50 ms 的帧，全部在 33.3 ms 内，16.7 ms 内占比为 99.840% → 99.668%。两趟起飞及返航观察点的屋顶、树冠均为 L4 settled，最终待办归零。候选 00:40:57 保存全部维度，00:40:58 退出；宿主确认游戏、采样与队列均已退出。[本对两次原值、地标及哈希](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-a097df5-128-pair1.json)
 
- 00:31 的 20 秒基线探针正常结束并存盘。在结束前连续 10 秒内有 1,113 次成功呈现，失败 0 次，最大相邻间隔 10.4119 ms。100/100 个 Win32 样本显示同一游戏 HWND 在前台，74/74 个游戏样本显示 GLFW 窗口有焦点、未最小化且帧缓冲为 1920×1080。启动阶段只对本次 JVM 做了一次标准 AppActivate，没有更改桌面设置。首对使用相同的启动前置逻辑、同一版夹具和两个独立冻结存档。总控已通知其他组暂停重负载，开跑前检查无其他游戏、Gradle、着色器编译、录像或 PresentMon 采集器。[短探针判定](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/foreground-d97a729-256-01/foreground-probe.json) · [正式表](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/formal-8df32b935740-schedule.json)
+00:31 的 20 秒基线探针正常结束并存盘。在结束前连续 10 秒内有 1,113 次成功呈现，失败 0 次，最大相邻间隔 10.4119 ms。100/100 个 Win32 样本显示同一游戏 HWND 在前台，74/74 个游戏样本显示 GLFW 窗口有焦点、未最小化且帧缓冲为 1920×1080。启动阶段只对本次 JVM 做了一次标准 AppActivate，没有更改桌面设置。首对使用相同的启动前置逻辑、同一版夹具和两个独立冻结存档。总控已通知其他组暂停重负载，开跑前检查无其他游戏、Gradle、着色器编译、录像或 PresentMon 采集器。[短探针判定](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/foreground-d97a729-256-01/foreground-probe.json) · [正式表](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/formal-8df32b935740-schedule.json)
 
-**GPU 已于北京时间 00:19:11 交还总控。256 档七圈基线本趟无效。** 第 33 趟使用 `d97a729`、独立 OSHACRA 存档，00:06:40 取得控制，原版视距 8、Voxy 256、RR 960×540 → 1920×1080。预热第 41.199 秒 Win32 观察到最小化，进入路线时仍为最小化。七圈 START 至 END 共 672.052384 秒，路线内成功 Vulkan 返回为 0。00:18:55 保存全部维度，00:18:56 游戏退出；宿主核实 Java、A 采样进程与队列已退出，常驻 PresentMonService 留存。下一段由大气组使用 GPU。[本趟原始目录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-long-256-base-1) · [未计分收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-long-256-base-1/interrupted-presentation.json)
+**第一时段的 256 档七圈基线无效，00:19:11 交还 GPU。** 第 33 趟使用 `d97a729`、独立 OSHACRA 存档，00:06:40 取得控制，原版视距 8、Voxy 256、RR 960×540 → 1920×1080。预热第 41.199 秒 Win32 观察到最小化，进入路线时仍为最小化。七圈 START 至 END 共 672.052384 秒，路线内成功 Vulkan 返回为 0。00:18:55 保存全部维度，00:18:56 游戏退出；宿主核实 Java、A 采样进程与队列已退出，常驻 PresentMonService 留存。该时段结束后大气组接续。[本趟原始目录](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-long-256-base-1) · [未计分收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/19a8166-long-256-base-1/interrupted-presentation.json)
 
 运行前整棵 game 目录为 193,170,571,908 字节，计入隐藏文件与 Git 对象，扫描错误为零。A 增量配额为十进制 2.2 GB。复用了从未启动、文件链接数均为 1 的旧基线实例。814 个存档文件逐个与冻结 ZIP 内容相符，其中玩家 NBT 按夹具重设出生点后核对解压内容。修正旧 C 盘启动路径和过时夹具后，实例由 366,138,760 增至 366,139,447 字节。冻结 ZIP SHA-256 为 `4c486ba996b2b891394f1c9b6f99dd162270ed2a860770bce01486ec272b76bd`，正式夹具为 `e43e990c7c7d936f717383243507dd35e549c9e2b6c43640347fa11e646546f0`。
 
@@ -32,9 +32,11 @@
 - **128 区块**。新候选 1/3 对有效，另两对待跑。首对 P95 目标 ≤8.9341 ms，P99 上限 11.1446 ms。另须各版三次独立进程，记录冷启动首显、全组连续可辨 2 秒及同进程热返回。旧包首对已越过阈值。
 - **256 区块**。新候选 0/3 对。冷热各版三次，另核两版七圈连续呈现、同机位显存、地标与去重待办。
 
-逐趟保存间隔与 P95、P99、16.7/33.3 ms 内占比、每分钟超过 50 ms 的帧数及整卡峰值显存；三次各自取值后再取中位数。下一段 GPU 依总控排期交给大气、C、D。
+逐趟保存间隔与 P95、P99、16.7/33.3 ms 内占比、每分钟超过 50 ms 的帧数及整卡峰值显存；三次各自取值后再取中位数。后续 GPU 按总控排期使用。
 
 ## 窗口修复与单趟恢复
+
+已将本次夹具、队列和判分修复保存至 A 工作树本地分支 `codex/voxy-performance-game`，提交 `0990964`，提交后工作树干净。
 
 实例明确设置 `fullscreen:false`、`exclusiveFullscreen:false`、`pauseOnLostFocus:false`，`launch.args` 的宽高为 1920×1080。A 运行器只在发现游戏窗口且还没取得 CONTROL 时尝试恢复并前置一次。计帧期间 Win32 观察器只读，nvidia-smi、PresentMon 均以无控制台模式启动。旧夹具的诊断分支读取 GLFW 状态，没有调用最小化；正式二进制没有外部提前收尾信号。
 
@@ -44,30 +46,30 @@
 
 新旧包的 any-hit 和 closest-hit SPIR-V 均已变化。剔除常见调试指令后字节仍不同。A 已把哈希短路补丁用 `a097df5` 及其共同头文件重新编译，生成 21,494,383 字节的独立诊断包，SHA-256 为 `f1dcdec7105f720ef5815e9183d88e08fa22d0d73ed58bbe387d94573fedabe3`。382 个条目只有 `caustica/rt/world.rahit.spv` 改变，Vulkan 1.2 和 ZIP CRC 均通过。GPU 收益待测。正式配对仍使用总控 SHA。[新包、补丁、编译日志和逐项差异](D:/biancheng/game/Caustica-test-outputs/A-ownership-distance-a097df5/package.json)
 
-新夹具已独立编译，SHA-256 为 `52379caf12fbf65e1ec225046507a94ca6543e2c8e7ebbe5d3cad678a31e7153`，agent 为 `05d86d3af05f15021bab4aac6d9a65745d1382cb81e32f12da8818ddddcf189d`，recorder 为 `ad68eb855efd432e302574f00a30b93862606a073cb10e550360be258163d604`。将三趟原始 Vulkan 日志载入刚构建的 recorder，在 JVM 中复算：48 档有效基线全程通过，第 6 趟在第 61 秒触发中止，本次 256 基线在起飞前即被拦截。20 秒前台探针的冻结实例已准备，包、夹具与采样器哈希已核对。[Java 回放入口](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/foreground-fixture-a097df5/ReplayPresents.java) · [已准备实例](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/foreground-d97a729-256-01/trial.json)
+新夹具已独立编译，SHA-256 为 `52379caf12fbf65e1ec225046507a94ca6543e2c8e7ebbe5d3cad678a31e7153`，agent 为 `05d86d3af05f15021bab4aac6d9a65745d1382cb81e32f12da8818ddddcf189d`，recorder 为 `ad68eb855efd432e302574f00a30b93862606a073cb10e550360be258163d604`。将三趟原始 Vulkan 日志载入刚构建的 recorder，在 JVM 中复算：48 档有效基线全程通过，第 6 趟在第 61 秒触发中止，本次 256 基线在起飞前即被拦截。20 秒前台探针已在该夹具上正常结束，包、夹具与采样器哈希已核对。[Java 回放入口](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/foreground-fixture-a097df5/ReplayPresents.java) · [前台探针实例](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/trials/foreground-d97a729-256-01/trial.json)
 
-本批大型目录的实际新增共 488,204,562 字节：长跑实例增长 100,147,606，前台探针 366,140,766，新夹具含回放 43,140，单着色器诊断目录 21,873,050。另有工作树内数 KB 源码和本页。下一步等大气、C、D 依次结束，D 明确存盘退场后运行短探针。正式输入使用同一新夹具。短探针通过且全组停重编译、录像后，优先新包 128 档首对。复测 256 长跑另占第 33 趟。
+## 128 档首对的时间边界与分段
+
+基线的夹具计时为 96.000307 秒，打印 START/END 的跨度为 95.9995584 秒，首尾相邻成功呈现覆盖 96.0098962 秒，共 10,603 个区间。候选相应为 96.000448、95.9996332、96.0109715 秒，共 9,948 个区间。分析器现用两版相同的夹具 elapsed 核实固定路线完成，并要求成功呈现完整包住两端且覆盖至少 96 秒。用旧无呈现记录回放仍拒绝 37.3380422 秒和 672.0523838 秒缺段；将模拟路线缩短至 95 秒、保留原始呈现数据也被拒绝。两趟均无窗口事件、无失败呈现，PresentMon 均退出 1，帧源为 LWJGL Vulkan 返回。
+
+12 个八秒段中，候选 P95 在全部 12 段增加，P99 在 11 段增加，Java 进程平均占用的逻辑核数在全部 12 段增加。P99 差距最大的是 24–32 秒：10.7568 → 15.2732 ms，去重待办中位 20.5 → 391.5，Java 1.94 → 3.72 核，GPU 核心 2,160 → 2,175 MHz。P95 差距最大的是返程 64–72 秒：9.3262 → 10.6636 ms，待办 1 → 238.5。全路线 GPU 频率中位 2,115 → 2,145 MHz，Java 1.79 → 2.95 核。本次回退同样出现在候选 GPU 频率更高的路段，优先查上述两段地形读页、重提取和网格构建。整进程与整卡计数不能锁定单个函数的耗时。[12 段基线与候选逐项数据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-a097df5-128-pair1-segments.json)
+
+## 容量预警与恢复入口
+
+128 首对退出后，game 总量为 195,481,213,312 字节；余 4,518,786,688。另留 D/B/大气 1,050,000,000 后，全局剩余 3,468,786,688 字节。A 本批四个实例、独立夹具和单着色器目录合计净增 1,518,648,184 字节；2.2 GB 配额还余约 681 MB，另扣小型脚本与收据。已暂停新建整套实例及长输出。
+
+- **复用。** 在 15 个尚无启动痕迹的旧实例中，逐文件核实 4 个：`19a8166-fps-256-base-3`、`19a8166-long-256-new-1`、`19a8166-load-128-base-1`、`19a8166-load-128-new-1`。每个世界 814 个文件，813 个 SHA-256 与 ZIP 一致；玩家 NBT 与冻结文件经同一出生点变换后解压内容一致。文件 ID 各自独立，未见硬链接。复用这四个世界可避免新增 1,310,610,576 字节。其余 11 个只核了启动痕迹。
+- **可回收。** 在本轮四个已经关服的实例里逐文件对照冻结 ZIP，共 3,152 个文件内容完全相同，计 1,038,453,097 字节。该数字是可从 ZIP 还原的逻辑字节数。本轮实际删除 0 个文件，原始日志、逐帧记录及变更过的存档均在原处。[分实例容量收据](D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance/resumed-256/formal-a097df5-space-audit.json)
+- **下次放行。** 优先复用未启动的同档冻结世界，重新绑定新夹具、采样器、产品 SHA、该趟的 D 盘 `--gameDir` 与路线标志，核对后再启动。两版 128 档冷/热测试另需同版本的 48 稳定观察图和同轮 128 参照。新表 96 秒 FPS 位置为 128 档 1–2（完成）、11–12、15–16；48 档 5–6、9–10、13–14；256 档 3–4、7–8、17–18。冷/热为 21–32，七圈基线/候选为 33–34。新表的 `prepare --range` 仅准备指定位置，当前容量策略下先安排旧实例映射。已启动的目录保持原样。
+
+下面只查看本轮保留的数据与下一对顺序，不启动游戏或解压实例。
 
 ```powershell
 Set-Location 'D:/biancheng/game/Caustica-test-outputs/worktrees/A'
 $env:CAUSTICA_PERF_WORK='D:/biancheng/game/Caustica-test-outputs/2026-11-26/67a9/build/voxy-performance'
 $env:CAUSTICA_PERF_PROBE="$env:CAUSTICA_PERF_WORK/foreground-fixture-a097df5"
-$env:TEMP="$env:CAUSTICA_PERF_WORK/tmp"
-$env:TMP=$env:TEMP
-$env:CUDA_CACHE_PATH="$env:CAUSTICA_PERF_WORK/driver-cache/cuda"
-$env:__GL_SHADER_DISK_CACHE_PATH="$env:CAUSTICA_PERF_WORK/driver-cache/gl"
 $candidate='D:/biancheng/game/Caustica-test-outputs/integration/caustica-a097df5.jar'
 $candidateHash='8df32b9357403200ab0f396fb860a77552f026379cbf4e05aa48e8cf0ce0bfec'
-$probe='foreground-d97a729-256-01'
-# 前台探针已准备。仅在 D 正常存盘退场后启动。
-python -B tools/voxy-performance/trial.py run $probe
-if ($LASTEXITCODE -ne 0) { throw '前台探针未正常退出，请检查该实例日志' }
-python -B tools/voxy-performance/foreground_probe.py "$env:CAUSTICA_PERF_WORK/trials/$probe"
-if ($LASTEXITCODE -ne 0) { throw '前台连续呈现未通过，保留原件并停止' }
-# 全组停编译和录像后，仅准备和执行第一对。
-python -B tools/voxy-performance/formal.py prepare $candidate $candidateHash --range 1 2
-if ($LASTEXITCODE -ne 0) { throw '首对冻结输入准备失败' }
-python -B tools/voxy-performance/formal.py run $candidate $candidateHash --range 1 2
+Get-Content "$env:CAUSTICA_PERF_WORK/resumed-256/formal-a097df5-128-pair1.json"
+python -B tools/voxy-performance/formal.py preview $candidate $candidateHash --range 3 4
 ```
-
-新表的 `prepare --range` 已改为只解压指定位置，使用临时目录验证准备 33–33 恰好调用一次。单趟冻结 ZIP 展开 327,653,015 字节，加模组与夹具约 366.2 MB；普通单趟启动后另有约 100 MB 实例增长，图像趟另核原图写入。每批从 2.2 GB 配额扣除已用增量，再用主库 `build/game-maintenance/measure-groups.py --reserve-bytes` 合计其他组在途预留。每个已启动的实例使用独立目录保存。
